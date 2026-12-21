@@ -290,9 +290,21 @@ function plan(){let t=0;const segs=REEL.map(p=>{const d=span(p),s={p,start:t,d};
 // the reel borrows each engine with its timings stretched, so it still redraws at full rate, and hands it back unchanged.
 const PACE=.7,TIMES={dopa:['loop','trans'],adhd:['loop','cut','exit'],smc:['loop','swarm','conv','flashLen']},RATES={dopa:['drift']};
 function stretched(kind,set){const k=1/(PACE*HS.speed),o=Object.assign({},set);(TIMES[kind]||[]).forEach(n=>{if(typeof o[n]==='number')o[n]*=k;});(RATES[kind]||[]).forEach(n=>{if(typeof o[n]==='number')o[n]/=k;});return o;}
-function heroTake(p){const e=eng[p.id];if(!e.ta||!REEL.includes(p)||state.adjust===p.id)return;if(!e.own)e.own=e.ta.settings();try{e.ta.apply(stretched(e.ta.kind,e.own));e.ta.play(false);}catch(_){}delete drawnAt[p.id];}
+function heroTake(p){const e=eng[p.id];if(!e.ta||!REEL.includes(p)||state.adjust===p.id)return;if(!e.own)e.own=e.ta.settings();try{e.ta.apply(stretched(e.ta.kind,e.own));e.ta.play(false);}catch(_){}delete drawnAt[p.id];clearTimeout(e.ct);e.ct=setTimeout(buildCache,250);}
 function heroGive(p){const e=eng[p.id];if(!e.ta||!e.own)return;const own=e.own;e.own=null;try{e.ta.apply(own);e.ta.play(want(e));}catch(_){}}
-let paceT=0;function repace(){clearTimeout(paceT);paceT=setTimeout(()=>{if(heroOn)REEL.forEach(heroTake);fitScroll();},180);}
+let paceT=0;function repace(){clearTimeout(paceT);paceT=setTimeout(()=>{if(heroOn)REEL.forEach(heroTake);fitScroll();buildCache();},180);}
+// The engines are too heavy to draw the reel live at a steady rate (a Dopamining frame can take a tenth of a second), so each piece's
+// stretch of the reel is rendered once in the background and kept as pictures; the reel then plays those. Until a frame is ready it is drawn live.
+const cache={};let building=false;
+const cacheKey=p=>{const e=eng[p.id];return JSON.stringify([stretched(e.ta.kind,e.own),HS.fps,Math.round(span(p)*100)]);};
+async function buildCache(){if(building)return;building=true;
+  try{for(const p of REEL){const e=eng[p.id];if(!heroOn||busy||!e.ta||!e.own||!e.box.classList.contains('live'))continue;const key=cacheKey(p);let c=cache[p.id];
+      if(!c||c.key!==key){if(c)c.frames.forEach(b=>b&&b.close&&b.close());c=cache[p.id]={key,frames:[],fps:Math.min(e.ta.fps||24,HS.fps)};c.n=Math.ceil(span(p)*c.fps)+2;}
+      while(c.frames.length<c.n){if(!heroOn||busy||!e.own||cache[p.id]!==c||cacheKey(p)!==key)return;
+        e.ta.frame(c.frames.length/c.fps);drawnAt[p.id]=-1;const src=e.ta.canvas,w=Math.min(src.width,960),h=Math.round(src.height*w/src.width);
+        c.frames.push(await createImageBitmap(src,{resizeWidth:w,resizeHeight:h,resizeQuality:'medium'}));lastSig='';await new Promise(r=>setTimeout(r,0));}}}
+  catch(err){console.warn('[ta] reel cache',err);}finally{building=false;}
+  if(heroOn&&REEL.some(p=>{const c=cache[p.id];return !c||c.frames.length<c.n;}))setTimeout(buildCache,900);}
 // the hero owns the engines while it fills the screen; below it, each piece plays by itself
 function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;for(const k in drawnAt)delete drawnAt[k];REEL.forEach(on?heroTake:heroGive);Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
 addEventListener('scroll',heroCheck,{passive:true});addEventListener('resize',heroCheck);
@@ -304,11 +316,13 @@ $('#hero').addEventListener('pointermove',e=>{if(state.mode!=='cursor')return;co
   if(Math.hypot(vx,vy)<.03)return;touches.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,vx:Math.max(-1.6,Math.min(1.6,vx)),vy:Math.max(-1.6,Math.min(1.6,vy)),life:1});if(touches.length>28)touches.shift();});
 // one piece at its own time, fitted to the screen, onto the given context. o.oy slides the whole layer; o.rows draws only those strips; o.clip = [x0,x1] keeps it inside a column
 function put(g,p,t,o){o=o||{};const e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
-  if(e.ta&&e.box.classList.contains('live')){const fps=Math.min(e.ta.fps||24,HS.fps),f=Math.max(0,Math.floor(t*fps));if(drawnAt[p.id]!==f){try{(e.ta.draw||e.ta.frame).call(e.ta,f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
+  const c=cache[p.id],fps=Math.min(e.ta&&e.ta.fps||24,HS.fps),f=Math.max(0,Math.floor(t*fps));
+  if(c&&c.frames[f]){src=c.frames[f];sw=src.width;sh=src.height;}   // already rendered once: just show it
+  else if(e.ta&&e.box.classList.contains('live')){const nowT=performance.now();if(drawnAt[p.id]!==f&&(!building||nowT-(e.lt||0)>220)){e.lt=nowT;try{(e.ta.draw||e.ta.frame).call(e.ta,f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
   if(!sw)return;const W=buf.width,H=buf.height,s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2+(o.oy||0);
   if(o.clip){g.save();g.beginPath();g.rect(o.clip[0],0,o.clip[1]-o.clip[0],H);g.clip();}
   if(!o.rows)g.drawImage(src,x0,y0,w,h);
-  else for(const r of o.rows){const sy=(r.y-y0)/s,shh=r.h/s;if(sy+shh<=0||sy>=sh)continue;g.drawImage(src,r.sx||0,sy,r.sw||sw,shh,x0+(r.sx||0)*s+r.dx,r.y+(r.dy||0),(r.sw||sw)*s,r.h+.6);}
+  else for(const r of o.rows){const sy=(r.y-y0)/s,shh=r.h/s;if(sy+shh<=0||sy>=sh)continue;const fx=(r.fx||0)*sw,fw=(r.fw||1)*sw;g.drawImage(src,fx,sy,fw,shh,x0+fx*s+r.dx,r.y+(r.dy||0),fw*s,r.h+.6);}
   if(o.clip)g.restore();}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)/1000||0);prev=now;if(!heroOn||document.hidden||busy)return;
   const {segs,T}=plan();
@@ -333,7 +347,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)
     put(bx,a.p,tl,{rows,clip:[W/2-half,W/2+half]});
     const nS=Math.round(HS.slivers*26),loose=[];   // loose slivers: short runs of the new piece, lifted off their line and drifting up
     for(let k=0;k<nS;k++){const y=Q()*H,h=Math.max(3,H*(.02+Q()*.03)),x=Q()*.8,wd=.06+Q()*.16,t0=Q()*.5,lift=(.04+Q()*.1)*H;if(us<t0||us>t0+.7)continue;loose.push({y,h,sx:x,sw:wd,dx:Math.round((R()-.5)*W*.02),dy:-lift*(.5+us)});}
-    if(loose.length){const e2=eng[a.p.id],cw=e2.ta?e2.ta.canvas.width:still[a.p.id].naturalWidth;put(bx,a.p,tl,{rows:loose.map(l=>({y:l.y,h:l.h,sx:l.sx*cw,sw:l.sw*cw,dx:l.dx,dy:l.dy}))});}}
+    if(loose.length)put(bx,a.p,tl,{rows:loose.map(l=>({y:l.y,h:l.h,fx:l.sx,fw:l.sw,dx:l.dx,dy:l.dy}))});}
   cx.clearRect(0,0,W,H);cx.drawImage(buf,0,0);
   // cursor: where the pointer passes, the strips of type under it are pushed along with it and spring back
   if(state.mode==='cursor'&&touches.length){const Rr=Math.max(30,H*.11*HS.radius);
@@ -352,7 +366,7 @@ function heroPanel(){const pn=$('#panel'),keep=pn.style.cssText,was=[...pn.query
   const rows=el('div',{class:'rows'});
   HERO_CTL.forEach(([g,items],gi)=>{const body=el('div',{class:'grp'});
     items.forEach(([key,label,min,max,step])=>{const id='ad-hero-'+key,c={step},o=el('output',{for:id,text:fmt(c,HS[key])});
-      body.append(el('label',{for:id},[el('span',{class:'n',text:label}),o,el('input',{type:'range',id,min,max,step,value:HS[key],on:{input:x=>{HS[key]=+x.target.value;o.textContent=fmt(c,HS[key]);if(key==='speed')repace();else if(key==='melt'||key==='scroll')fitScroll();}}})]));});
+      body.append(el('label',{for:id},[el('span',{class:'n',text:label}),o,el('input',{type:'range',id,min,max,step,value:HS[key],on:{input:x=>{HS[key]=+x.target.value;o.textContent=fmt(c,HS[key]);if(key==='speed'||key==='fps'||key==='melt')repace();else if(key==='scroll')fitScroll();}}})]));});
     rows.append(el('details',{'data-g':g,open:same&&was.length?was.includes(g):gi<2},[el('summary',{text:g}),body]));});
   pn.append(hd,el('button',{class:'primary',text:'Back to how it was',on:{click:()=>{Object.assign(HS,HERO_DEF,window.TA_HERO||{});repace();heroPanel();}}}),rows,
     el('div',{class:'two'},[el('button',{text:'Copy settings',on:{click:()=>copy(JSON.stringify(HS),'Reel settings copied.')}}),el('button',{text:'Close',on:{click:()=>{state.adjust=null;panel();}}})]));}
