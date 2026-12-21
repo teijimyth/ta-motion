@@ -297,14 +297,31 @@ let paceT=0;function repace(){clearTimeout(paceT);paceT=setTimeout(()=>{if(heroO
 // The engines are too heavy to draw the reel live at a steady rate (a Dopamining frame can take a tenth of a second), so each piece's
 // stretch of the reel is rendered once in the background and kept as pictures; the reel then plays those. Until a frame is ready it is drawn live.
 const cache={};let building=false;
-const cacheKey=p=>{const e=eng[p.id];return JSON.stringify([stretched(e.ta.kind,e.own),HS.fps,Math.round(span(p)*100),Math.round(from(p)*100)]);};
+// Rendered reel frames are also kept in the visitor's browser (IndexedDB), so only the first visit has to render them.
+// They are stored under a key made from the piece's settings, the reel settings and the engine file, so any change makes a fresh set.
+const store=(()=>{let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('ta-reel',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((ok,no)=>{const t=db.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error);});};
+  const span=id=>IDBKeyRange.bound(id+'|f|',id+'|f|\uffff');
+  return{get:k=>tx('readonly',s=>s.get(k)),all:id=>tx('readonly',s=>s.getAll(span(id))),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),clear:id=>tx('readwrite',s=>{s.delete(span(id));return s.delete(id+'|meta');})};})();
+async function loadStored(p,c){try{const meta=await store.get(p.id+'|meta');if(!meta||meta.key!==c.key||meta.n!==c.list.length)return false;const recs=await store.all(p.id);if(recs.length<c.list.length)return false;
+    for(let i=0;i<recs.length;i++){if(cache[p.id]!==c)return false;c.frames[recs[i].fr]=await createImageBitmap(recs[i].blob);if(i%6===5){lastSig='';await new Promise(r=>setTimeout(r,0));}}
+    if(c.list.some(fr=>!c.frames[fr]))return false;c.at=c.list.length;c.stored=true;lastSig='';return true;}catch(err){return false;}}
+async function saveStored(p,c){if(c.stored||c.saving)return;c.saving=true;
+  try{await store.clear(p.id);const cv2=document.createElement('canvas'),g=cv2.getContext('2d');
+    for(const fr of c.list){if(cache[p.id]!==c)return;const b=c.frames[fr];cv2.width=b.width;cv2.height=b.height;g.clearRect(0,0,b.width,b.height);g.drawImage(b,0,0);
+      const blob=await new Promise(r=>cv2.toBlob(r,'image/webp',.95));if(!blob)return;await store.put(p.id+'|f|'+String(fr).padStart(5,'0'),{fr,blob});await new Promise(r=>setTimeout(r,30));}
+    await store.put(p.id+'|meta',{key:c.key,n:c.list.length});c.stored=true;}catch(err){console.warn('[ta] reel store',err);}finally{c.saving=false;}}
+const cacheKey=p=>{const e=eng[p.id];let v=0;try{v=e.fr.contentDocument.documentElement.innerHTML.length;}catch(_){}return JSON.stringify([e.src,v,stretched(e.ta.kind,e.own),HS.fps,Math.round(span(p)*100),Math.round(from(p)*100)]);};
 const cached=p=>{const c=cache[p.id];return !!c&&c.at>=c.list.length;};
 async function buildCache(){if(building)return;building=true;
   try{for(const p of REEL){const e=eng[p.id];if(!heroOn||busy||!e.ta||!e.own||!e.box.classList.contains('live'))continue;const key=cacheKey(p);let c=cache[p.id];
-      if(!c||c.key!==key){if(c)c.frames.forEach(b=>b&&b.close&&b.close());c=cache[p.id]={key,frames:[],fps:Math.min(e.ta.fps||24,HS.fps),at:0,list:[]};const L=e.ta.loop||1e9,nL=Math.max(1,Math.floor(L*c.fps)),f0=Math.floor(from(p)*c.fps),n=Math.ceil(span(p)*c.fps)+2;for(let k=0;k<n;k++){const fr=(f0+k)%nL;if(!c.list.includes(fr))c.list.push(fr);}}
+      if(!c||c.key!==key){if(c)c.frames.forEach(b=>b&&b.close&&b.close());c=cache[p.id]={key,frames:[],fps:Math.min(e.ta.fps||24,HS.fps),at:0,list:[]};const L=e.ta.loop||1e9,nL=Math.max(1,Math.floor(L*c.fps)),f0=Math.floor(from(p)*c.fps),n=Math.ceil(span(p)*c.fps)+2;for(let k=0;k<n;k++){const fr=(f0+k)%nL;if(!c.list.includes(fr))c.list.push(fr);}
+        await loadStored(p,c);}
       while(c.at<c.list.length){if(!heroOn||busy||!e.own||cache[p.id]!==c||cacheKey(p)!==key)return;const fr=c.list[c.at];
         e.ta.frame(fr/c.fps);drawnAt[p.id]=-1;const src=e.ta.canvas,w=Math.min(src.width,960),h=Math.round(src.height*w/src.width);
-        c.frames[fr]=await createImageBitmap(src,{resizeWidth:w,resizeHeight:h,resizeQuality:'medium'});c.at++;lastSig='';await new Promise(r=>setTimeout(r,0));}}}
+        c.frames[fr]=await createImageBitmap(src,{resizeWidth:w,resizeHeight:h,resizeQuality:'medium'});c.at++;lastSig='';await new Promise(r=>setTimeout(r,0));}
+      if(cache[p.id]===c&&c.at>=c.list.length)saveStored(p,c);}}
   catch(err){console.warn('[ta] reel cache',err);}finally{building=false;}
   if(heroOn&&REEL.some(p=>!cached(p)))setTimeout(buildCache,900);}
 // the hero owns the engines while it fills the screen; below it, each piece plays by itself
