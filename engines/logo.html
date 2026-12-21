@@ -2498,7 +2498,8 @@ html.embed #cv{visibility:visible!important;position:fixed!important;left:0!impo
     play(v){v=!!v;if(v!==on){document.getElementById('play').click();on=v;}},get playing(){return on;},
     controls(){const by={},skip=['bgOn','bg','width'];TALedEngine.SCHEMA.forEach(s=>{if(skip.includes(s.key))return;(by[s.group]=by[s.group]||[]).push({key:s.key,label:s.label,type:s.type,min:s.min,max:s.max,step:s.step,options:s.options&&s.options.filter(o=>o!=='Custom upload').map(o=>({value:o,label:o}))});});return Object.keys(by).map(g=>({group:g,items:by[g]}));},
     set(k,v){TALab.setParam(k,v,true);},
-    frame(t){TALab.engine.renderAt(t);},get loop(){return +TALab.params.loop;},settings(){return JSON.parse(JSON.stringify(TALab.params));}};
+    frame(t){const e=TALab.engine;e.renderAt(e.introLength()+t);},get fps(){return +TALab.params.fps||12;},get loop(){const e=TALab.engine,T=e.timing(0),f=+TALab.params.fps||12;return T.loopFrames?T.loopFrames/f:+TALab.params.loop;},
+    prep(fps){const e=TALab.engine,n=Math.round(this.loop*fps);e.reset();for(let i=20;i>0;i--)e.renderAt(e.introLength()+(n-i)/fps);},settings(){return JSON.parse(JSON.stringify(TALab.params));}};
 })();
 </script>
 </body>

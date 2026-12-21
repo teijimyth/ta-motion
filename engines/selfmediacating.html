@@ -246,7 +246,7 @@ html.embed #out{visibility:visible!important;position:fixed!important;left:0!imp
       if(ex.length)g.unshift({group:'Type and colour',items:ex});return g;},
     set(k,v){const r=document.getElementById('s_'+k)||document.getElementById(k);if(!r)return;r.value=v;r.dispatchEvent(new Event(r.tagName==='SELECT'?'change':'input'));},
     reshuffle(){document.getElementById('reseed').click();},
-    frame(t){window.frame(t);},get loop(){return window.LOOP;},settings(){return JSON.parse(JSON.stringify(window.P));}};
+    frame(t){window.frame(t);},get fps(){return window.FPS||24;},get loop(){return window.LOOP;},settings(){return JSON.parse(JSON.stringify(window.P));}};
 })();
 </script>
 </body></html>
