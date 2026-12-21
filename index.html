@@ -293,12 +293,14 @@ function setMode(m){state.mode=m;document.querySelectorAll('#modes button[data-m
   fitScroll();touches=[];if(m==='scroll'){scrollTo(0,0);clock=target=0;}heroCheck();}
 $('#hero').addEventListener('pointermove',e=>{if(state.mode!=='cursor')return;const r=cv.getBoundingClientRect(),k=cv.width/r.width,now=performance.now(),dt=Math.max(8,now-lastT),vx=(e.clientX-lastX)/dt,vy=(e.clientY-lastY)/dt;lastX=e.clientX;lastY=e.clientY;lastT=now;
   if(Math.hypot(vx,vy)<.03)return;touches.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,vx:Math.max(-1.6,Math.min(1.6,vx)),vy:Math.max(-1.6,Math.min(1.6,vy)),life:1});if(touches.length>28)touches.shift();});
-// one piece at its own time, fitted to the screen, onto the given context
-function put(g,p,t,rows){const e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
+// one piece at its own time, fitted to the screen, onto the given context. o.oy slides the whole layer; o.rows draws only those strips; o.clip = [x0,x1] keeps it inside a column
+function put(g,p,t,o){o=o||{};const e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
   if(e.ta&&e.box.classList.contains('live')){const fps=e.ta.fps||24,f=Math.max(0,Math.floor(t*fps));if(drawnAt[p.id]!==f){try{e.ta.frame(f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
-  if(!sw)return;const W=buf.width,H=buf.height,s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2;
-  if(!rows){g.drawImage(src,x0,y0,w,h);return;}
-  for(const r of rows){const sy=(r.y-y0-r.dy)/s,shh=r.h/s;if(sy+shh<=0||sy>=sh)continue;g.drawImage(src,0,sy,sw,shh,x0+r.dx,r.y,w,r.h+.6);}}
+  if(!sw)return;const W=buf.width,H=buf.height,s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2+(o.oy||0);
+  if(o.clip){g.save();g.beginPath();g.rect(o.clip[0],0,o.clip[1]-o.clip[0],H);g.clip();}
+  if(!o.rows)g.drawImage(src,x0,y0,w,h);
+  else for(const r of o.rows){const sy=(r.y-y0)/s,shh=r.h/s;if(sy+shh<=0||sy>=sh)continue;g.drawImage(src,r.sx||0,sy,r.sw||sw,shh,x0+(r.sx||0)*s+r.dx,r.y+(r.dy||0),(r.sw||sw)*s,r.h+.6);}
+  if(o.clip)g.restore();}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)/1000||0);prev=now;if(!heroOn||document.hidden||busy)return;
   const {segs,T}=plan();
   if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;target=Math.max(0,Math.min(.9995,scrollY/Math.max(1,max)))*T;clock+=(target-clock)*(1-Math.exp(-dt*HS.ease));}else clock=(clock+dt*HS.speed)%T;
@@ -306,16 +308,19 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)
   // which piece is on, and are we inside the overlap with the one before it?
   let i=0;for(let k=0;k<segs.length;k++)if(clock>=segs[k].start)i=k;const a=segs[i],tl=clock-a.start,b=segs[(i+segs.length-1)%segs.length];
   if(tl>=HS.melt||(state.mode==='scroll'&&i===0))put(bx,a.p,tl);
-  else{ // the melt: both pieces cut into horizontal strips that switch over at different moments, sliding and landing at wrong offsets, re-cut in steps
-    const u=tl/HS.melt,st=Math.floor(tl*HS.step),tb=b.d-HS.melt+tl;let r=(i*7919+st*104729+1)>>>0;const R=()=>{r=(r*1664525+1013904223)>>>0;return r/4294967296;};
+  else{ // the melt, as the reference video does it: nothing is wiped. The old piece keeps playing and scrolls up and out, while the new one
+    // shows through a column in the middle that widens, in thin strips that arrive at different moments and land a little off-place.
+    // Both are see-through, so they pile on top of each other. Loose slivers of the new piece float up ahead of it. Re-cut in steps, not smoothly.
+    const u=tl/HS.melt,st=Math.floor(tl*HS.step),us=Math.min(1,(st+1)/Math.max(1,HS.melt*HS.step)),tb=b.d-HS.melt+tl;let r=(i*7919+st*104729+1)>>>0;const R=()=>{r=(r*1664525+1013904223)>>>0;return r/4294967296;};
     let q=i*31+7;const Q=()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296;};   // strip layout stays put through one melt
-    const oldRows=[],newRows=[],rise=(1-u)*(1-u)*H*.045*HS.slide,away=-u*u*H*.03*HS.slide;
-    for(let y=0;y<H;){const h=Math.max(3,Math.round(H*(.012+Q()*.07)*HS.strip)),when=.12+Q()*.7,d=u-when,near=Math.abs(d)<.16;
-      const row={y,h,dx:near?Math.round((R()-.5)*W*.09*HS.offset*(1-Math.abs(d)/.16)):0,dy:0};
-      if(d<0)oldRows.push(Object.assign({},row,{dy:away}));else newRows.push(Object.assign({},row,{dy:rise}));
-      if(near&&R()<HS.slivers)(d<0?newRows:oldRows).push({y,h:Math.max(2,h>>1),dx:Math.round((R()-.5)*W*.14*HS.offset),dy:d<0?rise:away});   // a sliver of the other piece showing through early or late
-      y+=h;}
-    put(bx,b.p,tb,oldRows);put(bx,a.p,tl,newRows);}
+    put(bx,b.p,tb,{oy:-Math.pow(us,1.5)*H*.85*HS.slide});
+    const rows=[],half=W*(.035+.55*Math.pow(us,1.35));
+    for(let y=0;y<H;){const h=Math.max(2,Math.round(H*(.008+Q()*.035)*HS.strip)),when=Q()*.55,d=us-when;
+      if(d>=0)rows.push({y,h,dx:d<.22?Math.round((R()-.5)*W*.07*HS.offset*(1-d/.22)):0});y+=h;}
+    put(bx,a.p,tl,{rows,clip:[W/2-half,W/2+half]});
+    const nS=Math.round(HS.slivers*26),loose=[];   // loose slivers: short runs of the new piece, lifted off their line and drifting up
+    for(let k=0;k<nS;k++){const y=Q()*H,h=Math.max(3,H*(.02+Q()*.03)),x=Q()*.8,wd=.06+Q()*.16,t0=Q()*.5,lift=(.04+Q()*.1)*H;if(us<t0||us>t0+.7)continue;loose.push({y,h,sx:x,sw:wd,dx:Math.round((R()-.5)*W*.02),dy:-lift*(.5+us)});}
+    if(loose.length){const e2=eng[a.p.id],cw=e2.ta?e2.ta.canvas.width:still[a.p.id].naturalWidth;put(bx,a.p,tl,{rows:loose.map(l=>({y:l.y,h:l.h,sx:l.sx*cw,sw:l.sw*cw,dx:l.dx,dy:l.dy}))});}}
   cx.clearRect(0,0,W,H);cx.drawImage(buf,0,0);
   // cursor: where the pointer passes, the strips of type under it are pushed along with it and spring back
   if(state.mode==='cursor'&&touches.length){const Rr=Math.max(30,H*.11*HS.radius);
