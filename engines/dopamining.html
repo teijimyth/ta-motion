@@ -538,6 +538,10 @@ html.embed #out{visibility:visible!important;position:fixed!important;left:0!imp
 <script id="ta-embed">
 // Embed mode: the site (index.html) loads this file in a frame and drives it through window.TA.
 (function(){if(!new URLSearchParams(location.search).has('embed'))return;document.documentElement.classList.add('embed');
+  // if the graphics context is lost, or never came up, load this frame again; the site then re-applies the look (at most 3 tries)
+  const rk='ta-retry-'+new URLSearchParams(location.search).get('embed'),again=()=>{let n=0;try{n=+(sessionStorage.getItem(rk)||0);if(n<3){sessionStorage.setItem(rk,n+1);location.reload();}}catch(_){}};
+  setTimeout(()=>{try{sessionStorage.removeItem(rk);}catch(_){}},30000);
+  document.getElementById('out').addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(again,300);});
   const set=window.applySettings||window.apply;playing=false;
   window.TA={kind:'dopa',canvas:document.getElementById('out'),get ready(){return window.ready===true;},
     apply(o){set(JSON.parse(JSON.stringify(o)));window.frame(0);},

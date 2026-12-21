@@ -2044,7 +2044,7 @@ const ADDONS = {
     if (playing) t += dt;
     const fps = +params.fps;
     const ft = Math.floor(t * fps) / fps;
-    if (ft === lastFrameT && playing) return;
+    if (ft === lastFrameT && (playing || document.documentElement.classList.contains('embed'))) return;
     lastFrameT = ft;
     const T = engine.renderAt(ft);
     updateTimeline(ft, T);
@@ -2490,7 +2490,12 @@ html.embed #cv{visibility:visible!important;position:fixed!important;left:0!impo
 <script id="ta-embed">
 // Embed mode: the site (index.html) loads this file in a frame and drives it through window.TA.
 (function(){if(!new URLSearchParams(location.search).has('embed'))return;document.documentElement.classList.add('embed');
-  let on=true,ready=false,first=true;const boot=()=>{if(!window.TALab||!window.TALedEngine)return setTimeout(boot,100);const q=document.getElementById('quality');q.value='0.75';q.dispatchEvent(new Event('change'));setTimeout(()=>{ready=true;},900);};boot();
+  // if the graphics context is lost, or never came up, load this frame again; the site then re-applies the look (at most 3 tries)
+  const rk='ta-retry-'+new URLSearchParams(location.search).get('embed'),again=()=>{let n=0;try{n=+(sessionStorage.getItem(rk)||0);if(n<3){sessionStorage.setItem(rk,n+1);location.reload();}}catch(_){}};
+  setTimeout(()=>{try{sessionStorage.removeItem(rk);}catch(_){}},30000);
+  document.getElementById('cv').addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(again,300);});
+  setInterval(()=>{try{const E=window.TALab&&TALab.engine;if(window.TALab&&(!E||E.gl.isContextLost()))again();}catch(_){}},3000);
+  let on=true,ready=false,first=true;const boot=()=>{if(!window.TALab||!window.TALedEngine)return setTimeout(boot,100);if(!TALab.engine)return;const q=document.getElementById('quality');q.value='0.75';q.dispatchEvent(new Event('change'));setTimeout(()=>{ready=true;},900);};boot();
   window.TA={kind:'logo',canvas:document.getElementById('cv'),get ready(){return ready;},
     apply(o){const p=Object.assign(TALedEngine.defaults(),{layout:'Full lockup'},JSON.parse(JSON.stringify(o)),{bgOn:false});TALab.setLayers({});TALab.setMany(p);if(!first)return Promise.resolve();first=false;const t0=Date.now(),cv=document.getElementById('cv'),pr=document.createElement('canvas');pr.width=48;pr.height=32;const g=pr.getContext('2d',{willReadFrequently:true});
       const painted=()=>{try{TALab.engine.renderAt(2);g.clearRect(0,0,48,32);g.drawImage(cv,0,0,48,32);const d=g.getImageData(0,0,48,32).data;for(let i=3;i<d.length;i+=4)if(d[i]>8)return true;}catch(e){return true;}return false;};

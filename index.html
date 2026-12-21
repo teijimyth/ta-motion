@@ -135,6 +135,7 @@ footer{height:calc(120*var(--u) + 40px)}
 #compat button{color:#fff;font-size:15px;line-height:1;padding:2px 6px}
 .frame{position:relative}
 .frame iframe,.frame .poster{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.frame iframe{pointer-events:none}   /* the animation is not clickable, so the engine's own keyboard shortcuts can never fire */
 .frame .poster{object-fit:contain}.frame.live .poster{visibility:hidden}
 .thumb .p img{width:100%;height:100%;object-fit:contain;display:block}
 </style>
@@ -213,9 +214,9 @@ function show(p){const e=eng[p.id],l=p.looks[state.look[p.id]],s=state.custom[p.
 function mark(p){const sec=document.getElementById(p.id);if(sec)sec.querySelector('.name .num').textContent=p.looks[state.look[p.id]].n+(state.dirty[p.id]?' · edited':'');}
 function piece(p){
   const cur=p.looks[state.look[p.id]],sec=el('section',{class:'piece',id:p.id,'aria-label':p.name+(p.tag?' '+p.tag:''),style:'--bg:'+state.bg[p.id]});
-  const fr=el('iframe',{src:(cur.engine||p.engine)+'?embed='+p.id,title:p.name+(p.tag?' '+p.tag:'')+' animation',loading:['dopa','adhd','smc'].includes(p.id)?null:'lazy'}),
+  const fr=el('iframe',{src:(cur.engine||p.engine)+'?embed='+p.id,title:p.name+(p.tag?' '+p.tag:'')+' animation',tabindex:'-1',loading:['dopa','adhd','smc'].includes(p.id)?null:'lazy'}),
     box=el('div',{class:'frame'},[el('img',{class:'poster',src:posterOf(p,cur),alt:''}),fr]),e=eng[p.id]={box,fr,ta:null,vis:false,src:cur.engine||p.engine};
-  fr.addEventListener('load',()=>{let n=0;const t=setInterval(()=>{let ta=null;try{ta=fr.contentWindow.TA;}catch(_){}
+  fr.addEventListener('load',()=>{e.ta=null;e.own=null;box.classList.remove('live');clearInterval(e.poll);let n=0;const t=e.poll=setInterval(()=>{let ta=null;try{ta=fr.contentWindow.TA;}catch(_){}
     if(ta&&ta.ready){clearInterval(t);e.ta=ta;show(p);if(state.adjust===p.id)panel();}else if(++n>400)clearInterval(t);},100);});
   sec.append(box);
   const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.tag?p.name+' · '+p.tag:p.name}),el('span',{class:'num',text:cur.n})]);
