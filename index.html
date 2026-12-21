@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>TA motion site directions</title>
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="claude:search" content="Layout direction for the Travel Agency web animations review site, following Teiji's own mockup: a full-screen hero that plays every animation one after another with Auto, Cursor and Scroll modes, then a large framed player for each piece with a lime name pill, background and export capsules, a black Adjust button and a row of alternate styles. White page, small uppercase grey labels, lime side navigation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,6 +122,10 @@ footer{height:calc(120*var(--u) + 40px)}
 #note[hidden]{display:none}
 
 @media (max-width:760px){#strip{grid-template-columns:1fr auto 1fr}#strip .h{display:none}.thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}.adjust{margin-left:0}#panel{left:8px;right:8px;width:auto;top:auto;bottom:8px}}
+.frame{position:relative}
+.frame iframe,.frame .poster{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.frame .poster{object-fit:contain}.frame.live .poster{visibility:hidden}
+.thumb .p img{width:100%;height:100%;object-fit:contain;display:block}
 </style>
 </head>
 <body>
@@ -153,47 +158,55 @@ footer{height:calc(120*var(--u) + 40px)}
 <div id="panel" aria-label="Adjust" hidden></div>
 <div id="note" role="status" hidden></div>
 
+<script src="looks.js"></script>
 <script>
 "use strict";
-// The pieces and looks picked so far. In the real site these come from one looks file and play from the live engines, not clips.
-const PIECES=[
-  {id:'dopa',name:'Dopamining',alts:true,looks:[{n:'01',src:'dopa.webm'},{n:'02',src:'dopa-alt.webm'},{n:'03'},{n:'04'}],sliders:['Fragments','Scale contrast','Glow','Datamosh','Pixel crunch','Cut length']},
-  {id:'adhd',name:'ADHDvertising',alts:true,looks:[{n:'01',src:'adhd.webm'},{n:'02'},{n:'03'},{n:'04'}],sliders:['Lines per card','Colour vomit','Black letters','Glow size','Broken blinds','Scroll into frame']},
-  {id:'smc',name:'selfmediacating',alts:true,looks:[{n:'01',src:'smc.webm'},{n:'02'},{n:'03'},{n:'04'}],sliders:['Labels','Horizontal stretch','Deep fry','Oversharpen','Vertigo','Blue blocks']},
-  {id:'sunborn',name:'Logo animation',tag:'Sunborn',looks:[{n:'Sunborn',src:'logo-r401.webm'}],sliders:['Bulb grid','Decay','Blank patches','Outline','Glow','Drift']},
-  {id:'hotel',name:'Logo animation',tag:'Hotel',looks:[{n:'Hotel',src:'logo-r402.webm'}],sliders:['Bulb grid','Decay','Blank patches','Outline','Glow','Drift']}
-];
+// Every piece and look comes from looks.js. Each piece plays live from its engine file in a frame; the hero reel still uses pre-rendered clips.
+const SLIDERS={dopa:['Fragments','Scale contrast','Glow','Datamosh','Pixel crunch','Cut length'],adhd:['Lines per card','Colour vomit','Black letters','Glow size','Broken blinds','Scroll into frame'],smc:['Labels','Horizontal stretch','Deep fry','Oversharpen','Vertigo','Blue blocks'],logo:['Bulb grid','Decay','Blank patches','Outline','Glow','Drift']};
+const PIECES=window.TA_LOOKS.map(p=>Object.assign({sliders:SLIDERS[p.id]||SLIDERS.logo},p));
 const REEL=['dopa.webm','adhd.webm','smc.webm','logo-r401.webm'];
 const state={look:{},bg:{},adjust:null,vals:{},mode:'auto'};let io=null;
 PIECES.forEach(p=>{state.look[p.id]=0;state.bg[p.id]='#ffffff';});
 const $=s=>document.querySelector(s);
 const el=(tag,attrs={},kids=[])=>{const n=document.createElement(tag);for(const k in attrs){if(k==='text')n.textContent=attrs[k];else if(k==='on')for(const e in attrs.on)n.addEventListener(e,attrs.on[e]);else if(attrs[k]===true)n.setAttribute(k,'');else if(attrs[k]!==false&&attrs[k]!=null)n.setAttribute(k,attrs[k]);}for(const c of [].concat(kids))if(c)n.append(c);return n;};
 let nt=0;function note(t){const n=$('#note');n.textContent=t;n.hidden=false;clearTimeout(nt);nt=setTimeout(()=>{n.hidden=true;},2800);}
-const vid=(src,label)=>{const v=el('video',{src,autoplay:true,loop:true,playsinline:true,'aria-label':label});v.muted=true;return v;};
+const posterOf=(p,l)=>'posters/'+p.id+'-'+l.n.toLowerCase()+'.webp';
 
-// ---------- pieces
+// ---------- pieces: each section is built once; changing the look only hands the engine a new settings line
+const eng={};
+function show(p){const e=eng[p.id],l=p.looks[state.look[p.id]];if(!e.ta||!l.settings)return;
+  try{const done=e.ta.apply(l.settings);e.ta.play(e.vis&&!document.hidden);Promise.resolve(done).then(()=>e.box.classList.add('live'));}catch(err){console.error('[ta] '+p.id,err);}}
 function piece(p){
   const cur=p.looks[state.look[p.id]],sec=el('section',{class:'piece',id:p.id,'aria-label':p.name+(p.tag?' '+p.tag:''),style:'--bg:'+state.bg[p.id]});
-  sec.append(el('div',{class:'frame'},cur.src?vid(cur.src,p.name+' animation'):null));
-  const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.name}),el('span',{text:cur.n})]);
+  const fr=el('iframe',{src:p.engine+'?embed='+p.id,title:p.name+(p.tag?' '+p.tag:'')+' animation',loading:'lazy'}),
+    box=el('div',{class:'frame'},[el('img',{class:'poster',src:posterOf(p,cur),alt:''}),fr]),e=eng[p.id]={box,fr,ta:null,vis:false};
+  fr.addEventListener('load',()=>{let n=0;const t=setInterval(()=>{let ta=null;try{ta=fr.contentWindow.TA;}catch(_){}
+    if(ta&&ta.ready){clearInterval(t);e.ta=ta;show(p);}else if(++n>400)clearInterval(t);},100);});
+  sec.append(box);
+  const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.name}),el('span',{class:'num',text:cur.n})]);
   const setBg=c=>{state.bg[p.id]=c;sec.style.setProperty('--bg',c);sec.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));};
   const bg=el('div',{class:'capsule lab',role:'group','aria-label':'Background colour'},[el('span',{class:'k',text:'Background'}),
     el('button',{class:'sw w','data-c':'#ffffff','aria-label':'White','aria-pressed':String(state.bg[p.id]==='#ffffff'),on:{click:()=>setBg('#ffffff')}}),
     el('button',{class:'sw k2','data-c':'#000000','aria-label':'Black','aria-pressed':String(state.bg[p.id]==='#000000'),on:{click:()=>setBg('#000000')}}),
     el('label',{class:'sw wheel',for:'bg-'+p.id,title:'Any colour'},el('input',{type:'color',id:'bg-'+p.id,value:state.bg[p.id],'aria-label':'Any background colour',on:{input:e=>setBg(e.target.value)}}))]);
   const ex=el('div',{class:'capsule lab',role:'group','aria-label':'Export'},el('span',{class:'k',text:'Export'}));
-  ['Video','GIF','WebM (Alpha)'].forEach(f=>ex.append(el('button',{class:'x',text:f,on:{click:()=>note('Export is wired up in the full build. This is the layout only.')}})));
+  ['Video','GIF','WebM (Alpha)'].forEach(f=>ex.append(el('button',{class:'x',text:f,on:{click:()=>note('Export is the next thing being built.')}})));
   const adj=el('button',{class:'adjust','aria-pressed':String(state.adjust===p.id),on:{click:()=>{state.adjust=state.adjust===p.id?null:p.id;panel();}},text:'Adjust'});
   sec.append(el('div',{class:'ctl'},[name,bg,ex,adj]));
-  if(p.alts){const th=el('div',{class:'thumbs'});
-    p.looks.forEach((l,i)=>{if(i===state.look[p.id])return;
-      th.append(el('button',{class:'thumb',disabled:!l.src,'aria-label':l.src?'Show style '+l.n:'Style '+l.n+', not made yet',on:{click:()=>{if(!l.src)return;state.look[p.id]=i;draw(p);}}},[
-        el('span',{class:'p'+(l.src?' live':'')},l.src?vid(l.src,p.name+' style '+l.n):null),el('span',{class:'lab',text:l.n})]));});
-    sec.append(el('div',{class:'alts'},[el('div',{class:'lab',text:'Alternate styles:'}),th]));}
+  if(p.alternates)sec.append(el('div',{class:'alts'},[el('div',{class:'lab',text:'Alternate styles:'}),el('div',{class:'thumbs'})]));
   return sec;
 }
-function draw(p){const old=document.getElementById(p.id),n=piece(p);if(old)old.replaceWith(n);else $('#pieces').append(n);if(state.adjust===p.id)panel();if(io)io.observe(n);}
-PIECES.forEach(draw);
+function refresh(p){const sec=document.getElementById(p.id),cur=p.looks[state.look[p.id]],th=sec.querySelector('.thumbs');
+  sec.querySelector('.name .num').textContent=cur.n;sec.querySelector('.poster').src=posterOf(p,cur);
+  if(th){th.textContent='';p.looks.forEach((l,i)=>{if(i===state.look[p.id])return;const ok=!!l.settings;
+    th.append(el('button',{class:'thumb',disabled:!ok,'aria-label':ok?'Show style '+l.n:'Style '+l.n+', not made yet',on:{click:()=>{if(!ok)return;state.look[p.id]=i;refresh(p);show(p);}}},[
+      el('span',{class:'p'+(ok?' live':'')},ok?el('img',{src:posterOf(p,l),alt:'',loading:'lazy'}):null),el('span',{class:'lab',text:l.n})]));});}
+  if(state.adjust===p.id)panel();}
+PIECES.forEach(p=>{$('#pieces').append(piece(p));refresh(p);});
+// engines only run while their frame is on screen and the tab is in front
+const vio=new IntersectionObserver(es=>es.forEach(x=>{const e=eng[x.target.closest('.piece').id];e.vis=x.isIntersecting;if(e.ta)e.ta.play(e.vis&&!document.hidden);}),{rootMargin:'80px'});
+Object.values(eng).forEach(e=>vio.observe(e.box));
+document.addEventListener('visibilitychange',()=>Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(e.vis&&!document.hidden);}));
 
 // ---------- adjust panel (floats, drags)
 function panel(){const pn=$('#panel'),p=PIECES.find(x=>x.id===state.adjust);
@@ -204,7 +217,7 @@ function panel(){const pn=$('#panel'),p=PIECES.find(x=>x.id===state.adjust);
   const rows=el('div',{class:'rows'});
   p.sliders.forEach((s,i)=>{const id='sl-'+p.id+'-'+i,v=state.vals[id]??(28+((i*23)%60)),o=el('output',{for:id,text:(v/100).toFixed(2)});
     rows.append(el('label',{for:id},[el('span',{class:'n',text:s}),o,el('input',{type:'range',id,min:0,max:100,value:v,on:{input:e=>{state.vals[id]=+e.target.value;o.textContent=(e.target.value/100).toFixed(2);}}})]));});
-  pn.append(hd,el('button',{class:'primary',text:'Back to style '+cur.n,on:{click:()=>note('Returns to the stored look in the full build.')}}),rows,
+  pn.append(hd,el('button',{class:'primary',text:'Back to style '+cur.n,on:{click:()=>{show(p);note('Back to style '+cur.n+'.');}}}),rows,
     el('div',{class:'q',text:'Placeholders here. In the full build these drive the animation live and the full set folds into groups.'}),
     el('div',{class:'two'},[el('button',{text:'Copy settings',on:{click:()=>note('Copies the one-line settings in the full build.')}}),el('button',{text:'Share link',on:{click:()=>note('Makes a link that carries these settings in the full build.')}})]));}
 function drag(pn,h){let sx=0,sy=0,ox=0,oy=0,on=false;

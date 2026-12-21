@@ -1,0 +1,2501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TA LED Sign Lab</title>
+<style>
+:root{
+  --bg:#0c0c0e; --panel:#121215; --line:#24242a; --line2:#2f2f37; --text:#e9e7e4; --dim:#8b8a90; --faint:#5a5960;
+  --hot:#ff4a3d; --hot2:#ff8fb8; --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.35 var(--mono);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;min-height:0}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+.brand .dots{display:grid;grid-template-columns:repeat(5,5px);gap:2px}
+.brand .dots i{width:5px;height:5px;border-radius:50%;background:var(--hot);box-shadow:0 0 6px var(--hot)}
+.brand .dots i:nth-child(3n){background:var(--hot2);box-shadow:0 0 6px var(--hot2)}
+.brand .dots i:nth-child(4n+1){opacity:.15;box-shadow:none}
+.brand b{font-weight:600}
+.brand span{color:var(--dim)}
+.btn{background:#18181c;border:1px solid var(--line2);border-radius:3px;padding:7px 11px;cursor:pointer;letter-spacing:.04em;white-space:nowrap}
+.btn:hover{border-color:#4a4a55;background:#1e1e23}
+.btn.hot{border-color:#5a2420;background:#2a1311;color:#ffd5cf}
+.btn.hot:hover{background:#3a1814;border-color:var(--hot)}
+.btn.small{padding:4px 8px;font-size:11px}
+.btn.ghost{background:none;border-color:transparent;color:var(--dim)}
+.btn.ghost:hover{color:var(--text);border-color:var(--line2)}
+select{background:#18181c;border:1px solid var(--line2);border-radius:3px;padding:6px 8px;cursor:pointer}
+#presetSel{min-width:170px}
+#presetSel.dirty{border-style:dashed;color:#cfcac2}
+.save-row{display:flex;gap:6px}
+.save-row input{background:#0f0f12;border:1px solid var(--line2);border-radius:3px;padding:6px 8px;width:160px}
+main{display:grid;grid-template-columns:1fr 372px;min-height:0}
+.stage{display:grid;grid-template-rows:1fr auto;min-height:0;min-width:0}
+#viewport{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden}
+#viewport[data-bg=checker]{background:#151517 repeating-conic-gradient(#1c1c1f 0 25%,#141416 0 50%) 0 0/22px 22px}
+#viewport[data-bg=black]{background:#000}
+#viewport[data-bg=grey]{background:#3a3a3e}
+#viewport[data-bg=white]{background:#f3f1ec}
+#viewport[data-bg=pink]{background:#f6a6cf}
+#cv{display:block;image-rendering:auto}
+.err{max-width:520px;padding:20px;border:1px solid var(--hot);color:#ffb4ab;white-space:pre-wrap}
+.transport{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
+#play{width:30px;height:30px;padding:0;display:grid;place-items:center}
+#play::before{content:"";width:10px;height:12px;border-left:3px solid var(--text);border-right:3px solid var(--text);box-sizing:border-box}
+#play.paused::before{width:0;height:0;border:0;border-left:11px solid var(--text);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+#timeline{position:relative;flex:1;height:22px;cursor:pointer;display:flex;align-items:center}
+#timeline .track{position:absolute;left:0;right:0;height:4px;background:#1f1f24;border-radius:2px;overflow:hidden}
+#tintro{position:absolute;left:0;top:0;bottom:0;background:#3a2523}
+#tfill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--hot),var(--hot2))}
+#tlabel{min-width:150px;color:var(--dim);font-size:11px;letter-spacing:.06em}
+.bgs{display:flex;gap:4px}
+.bgs button{width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);cursor:pointer;padding:0}
+.bgs button.on{outline:1px solid var(--text);outline-offset:2px}
+.bgs [data-bg=checker]{background:repeating-conic-gradient(#3a3a3e 0 25%,#1a1a1d 0 50%) 0 0/8px 8px}
+.bgs [data-bg=black]{background:#000}.bgs [data-bg=grey]{background:#3a3a3e}.bgs [data-bg=white]{background:#f3f1ec}.bgs [data-bg=pink]{background:#f6a6cf}
+.qual{display:flex;align-items:center;gap:6px;color:var(--dim)}
+.qual select{padding:3px 6px}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;min-height:0}
+.grp{border-bottom:1px solid var(--line)}
+.grp summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;letter-spacing:.16em;font-size:10.5px;color:#cfccc6;user-select:none}
+.grp summary::-webkit-details-marker{display:none}
+.grp summary i{width:7px;height:7px;border-right:1px solid var(--dim);border-bottom:1px solid var(--dim);transform:rotate(-45deg);transition:transform .15s}
+.grp[open] summary i{transform:rotate(45deg)}
+.grp summary:hover{background:#16161a}
+.rows{padding:2px 14px 12px}
+.row{display:grid;grid-template-columns:118px 1fr 52px;align-items:center;gap:8px;min-height:27px}
+.row label{color:var(--dim);cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row label:hover{color:var(--text)}
+.row-select,.row-bool,.row-btn{grid-template-columns:118px 1fr}
+.row-select select{width:100%}
+.row-color{grid-template-columns:118px 30px 1fr}
+.row-color input[type=color]{width:30px;height:22px;border:1px solid var(--line2);border-radius:3px;background:none;padding:0;cursor:pointer}
+.row-color input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+.row-color input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
+.hex,.num{background:#0f0f12;border:1px solid var(--line);border-radius:3px;padding:3px 5px;width:100%;color:#d9d6d0}
+.num{text-align:right;-moz-appearance:textfield}
+.num::-webkit-inner-spin-button{display:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line2)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--text);margin-top:-4px;box-shadow:0 0 0 3px var(--panel)}
+input[type=range]::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--text)}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--hot2)}
+.switch{position:relative;display:inline-block;width:30px;height:16px}
+.switch input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.switch b{position:absolute;inset:0;border-radius:8px;background:#26262c;transition:.15s}
+.switch b::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#77767c;transition:.15s}
+.switch input:checked+b{background:#4a1d19}
+.switch input:checked+b::after{left:16px;background:var(--hot)}
+.export{padding:14px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.export h4{margin:0 0 2px;text-transform:uppercase;letter-spacing:.16em;font-size:10.5px;font-weight:500;color:#cfccc6}
+.export .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.export .btn{text-align:left}
+.export .note{color:var(--faint);font-size:11px;line-height:1.45}
+.export label.chk{display:flex;gap:6px;align-items:center;color:var(--dim)}
+#overlay{position:fixed;inset:0;background:rgba(6,6,8,.82);display:grid;place-items:center;z-index:20}
+#overlay[hidden]{display:none}
+.obox{width:min(420px,86vw);display:grid;gap:12px}
+#obar{height:3px;background:#222}
+#obar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--hot),var(--hot2))}
+#otext{color:#d9d6d0}
+.onote{color:var(--faint);font-size:11px}
+#toast{position:fixed;left:50%;bottom:62px;transform:translate(-50%,10px);background:#1d1d22;border:1px solid var(--line2);padding:9px 14px;border-radius:3px;opacity:0;pointer-events:none;transition:.2s;max-width:80vw;z-index:30}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{background:#141418;color:var(--text);border:1px solid var(--line2);border-radius:4px;max-width:min(720px,92vw);padding:0}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dhead{display:flex;justify-content:flex-end;padding:8px}
+#helpBody{padding:0 24px 22px;line-height:1.6;color:#d4d1cb}
+#helpBody h3{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--hot2);margin:18px 0 6px;font-weight:500}
+#helpBody code,#helpBody pre{background:#0c0c0f;border:1px solid var(--line);border-radius:3px}
+#helpBody code{padding:1px 4px}
+#helpBody pre{padding:10px;overflow:auto;white-space:pre}
+#helpBody ul{padding-left:18px;margin:4px 0}
+kbd{border:1px solid var(--line2);border-radius:3px;padding:0 4px;font-size:10.5px}
+.layers{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.layers .lhead{display:flex;align-items:center;justify-content:space-between}
+.layers h4{margin:0;text-transform:uppercase;letter-spacing:.16em;font-size:10.5px;font-weight:500;color:#cfccc6}
+.layers .lbtns{display:flex;gap:4px}
+.layers .note{color:var(--faint);font-size:11px;line-height:1.45}
+.lrows{display:grid;gap:3px}
+.lrow{display:grid;grid-template-columns:150px 1fr 48px;align-items:center;gap:8px;min-height:26px}
+.lchip{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--dim);white-space:nowrap;overflow:hidden}
+.lchip input{position:absolute;opacity:0;pointer-events:none}
+.lchip span{display:flex;align-items:center;gap:7px}
+.lchip span::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;border:1px solid #4a4a55;background:#18181c}
+.lrow.on .lchip{color:var(--text)}
+.lrow.on .lchip span::before{background:var(--hot2);border-color:var(--hot2);box-shadow:0 0 6px var(--hot2)}
+.lrow:not(.on) input[type=range]{opacity:.35}
+.lbadge{border:1px solid #5a2a3c;background:#2a1220;color:#ffc2dc;border-radius:10px;padding:3px 8px;font-size:10.5px;letter-spacing:.06em}
+.row.ovr label{color:#ffc2dc}
+.row.ovr label::after{content:" ●";color:var(--hot2);font-size:8px;vertical-align:2px}
+.row.ovr{position:relative}
+.row.ovr:hover::after{content:attr(data-ovr);position:absolute;right:0;top:-18px;background:#2a1220;border:1px solid #5a2a3c;color:#ffc2dc;font-size:10px;padding:1px 6px;border-radius:3px;white-space:nowrap;z-index:2}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 14px;max-height:52vh;overflow:auto;margin:6px 0 14px}
+.pickrow{display:flex;gap:8px;align-items:baseline;cursor:pointer;padding:3px 0}
+.pickrow i{color:var(--faint);font-style:normal;font-size:11px}
+.pickbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pickn{color:var(--dim);margin-left:auto;margin-right:8px}
+@media (max-width:860px){main{grid-template-columns:1fr;grid-template-rows:52vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>TA LED Sign Lab</b><span>/ degraded sign generator</span></div>
+    <select id="presetSel" title="Style presets"></select>
+    <span id="layerBadge" class="lbadge" hidden></span>
+    <button class="btn small" id="saveBtn" title="Save the current look as a preset">Save look</button>
+    <span class="save-row" id="saveRow" hidden><input id="presetName" placeholder="Preset name"><button class="btn small" id="saveOk">Save</button><button class="btn small ghost" id="delBtn" title="Delete the selected saved preset">Delete selected</button></span>
+    <button class="btn" id="mutate" title="Nudge settings a little (M)">Mutate</button>
+    <button class="btn hot" id="chaos" title="Big random jump">Chaos</button>
+    <button class="btn" id="reroll" title="New random seed: same look, different damage">Re-roll damage</button>
+    <button class="btn ghost" id="helpBtn">Help / extend</button>
+  </header>
+  <main>
+    <section class="stage">
+      <div id="viewport" data-bg="checker"><canvas id="cv" width="960" height="540"></canvas></div>
+      <div class="transport">
+        <button class="btn" id="play" title="Pause (space)"></button>
+        <button class="btn small" id="replay" title="Replay from the intro (R)">Replay intro</button>
+        <div id="timeline" title="Click to scrub"><div class="track"><div id="tintro"></div><div id="tfill"></div></div></div>
+        <div id="tlabel">—</div>
+        <div class="bgs" title="Preview background (not exported)">
+          <button data-bg="checker"></button><button data-bg="black"></button><button data-bg="grey"></button><button data-bg="white"></button><button data-bg="pink"></button>
+        </div>
+        <label class="qual">Preview <select id="quality"><option value="0.35">⅓</option><option value="0.5">½</option><option value="0.75">¾</option><option value="1">full</option></select></label>
+      </div>
+    </section>
+    <aside>
+      <div class="export">
+        <h4>Export</h4>
+        <div class="two">
+          <button class="btn hot" id="xLoop">Loop · video</button>
+          <button class="btn" id="xIntro">Intro + loop · video</button>
+          <button class="btn" id="xPng">PNG frames · zip</button>
+          <button class="btn" id="xStill">Still · PNG</button>
+          <button class="btn hot" id="xEmbed">Live code · .js</button>
+          <button class="btn" id="xCode">Copy preset code</button>
+          <button class="btn" id="xJson">Save settings</button>
+          <button class="btn" id="iJson">Load settings</button>
+        </div>
+        <button class="btn hot" id="xAll" title="Records a seamless loop and an intro version of every saved look into one zip">Saved looks · videos (.zip)</button>
+        <label class="chk"><input type="checkbox" id="pngIntro"> PNG frames include the intro</label>
+        <div class="note">Exports render at the Output width, frame-perfect, with a transparent background unless "Solid background" is on. The loop is seamless. Video records in real time, so keep this tab in front.</div>
+        <input type="file" id="iJsonIn" accept=".json,application/json" hidden>
+      </div>
+      <div id="layers" class="layers"></div>
+      <div id="groups"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="overlay" hidden><div class="obox"><div id="otext">Rendering…</div><div id="obar"><i></i></div><div class="onote">Keep this tab in front while it records.</div><div><button class="btn small" id="ocancel">Cancel</button></div></div></div>
+<div id="toast"></div>
+<dialog id="help"><div class="dhead"><button class="btn small ghost" id="helpClose">Close</button></div><div id="helpBody"></div></dialog>
+
+<template id="helpTpl">
+  <h3>Playing</h3>
+  <ul>
+    <li>Pick a <b>style</b> top left, then push the sliders. <b>Mutate</b> nudges everything a little; <b>Chaos</b> jumps far; <b>Re-roll damage</b> keeps the look but rerolls which bulbs are broken.</li>
+    <li>Double-click any slider label to reset it. <kbd>Space</kbd> play/pause · <kbd>R</kbd> replay intro · <kbd>M</kbd> mutate.</li>
+    <li>For the crunch, go to <b>Crunch</b> (blocks, chroma bleed, posterize, dither, tear) and <b>Datamosh</b> (blocks that skip refresh and drag the last frame). <b>Clean frames / loop</b> sets how often the smear wipes clean.</li>
+    <li><b>Save look</b> stores a preset in this browser. <b>Save settings</b> downloads a .json you can keep, send, or load later.</li>
+  </ul>
+  <h3>Add-on layers</h3>
+  <ul>
+    <li>The <b>Add-on layers</b> panel sits on top of whatever look is loaded — built-in or one of your saved ones. Tick one, set its amount, stack as many as you like (they apply in list order).</li>
+    <li>Sliders a layer is overriding turn pink; your look's own values are untouched underneath. <b>Bake in</b> merges the layers into the sliders so you can fine-tune them directly.</li>
+    <li><b>Save look</b> saves the active layers with the look. Switching to a look without saved layers keeps your current stack, so you can audition one stack across all your looks.</li>
+    <li>New add-ons live in <code>ADDONS</code> in the LIBRARY script — each is just a list of settings to change.</li>
+  </ul>
+  <h3>Getting it on the site</h3>
+  <ul>
+    <li><b>Live code (recommended):</b> <i>Live code · .js</i> saves <code>ta-led-sign.js</code> and a demo page. On the site: <code>&lt;script src="ta-led-sign.js" defer&gt;&lt;/script&gt;</code> then <code>&lt;ta-led-sign&gt;&lt;/ta-led-sign&gt;</code>. It's transparent, crisp at any size, never loops identically to a video, pauses off-screen, and holds a still for reduced-motion users.</li>
+    <li><b>Video:</b> <i>Loop · video</i> records a transparent WebM (Chrome/Firefox). Safari needs HEVC-with-alpha: export <i>PNG frames</i> and run the ffmpeg line in the zip's HOW-TO-ENCODE.txt on a Mac. That file also has a ProRes 4444 line for AE/Premiere.</li>
+  </ul>
+  <h3>Adding your own stuff</h3>
+  <ul>
+    <li><b>New style preset or palette:</b> dial it in, hit <i>Copy preset code</i>, and paste it into <code>PRESETS</code> in the <code>LIBRARY</code> script near the bottom of this file. Palettes live in <code>PALETTES</code> right above.</li>
+    <li><b>New slider:</b> add a line to <code>SCHEMA</code> in the <code>ENGINE</code> script, then use it in a shader as <code>uniform float u_yourKey;</code>. The Lab builds the control and wires it up for you.</li>
+    <li><b>New motion / bulb shape / maze style:</b> add the name to that select's <code>options</code> in SCHEMA, then add a matching <code>else if(m==N)</code> branch in the SIGN shader (search "MOTION MODES" or "BULB SHAPES").</li>
+    <li><b>New texture or compression pass:</b> codec effects live in the MOSH shader's <code>crunch()</code>; screen-level effects (tear, pixelate, split, scanlines, grain) live in FINAL. Same uniform rule applies.</li>
+    <li>The live-code export copies the engine straight out of this file, so anything you add shows up on the site too.</li>
+  </ul>
+</template>
+
+<script id="ta-logo">
+/* LOGO — the TA lockup as SVG markup. Swap in a new version here, or use "Upload" in the Logo panel. */
+const TA_LOGO_SVG = "<svg width=\"1464\" height=\"1009\" viewBox=\"0 0 1464 1009\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n<g clip-path=\"url(#clip0_109_16)\">\n<path d=\"M335.631 412.291L335.841 412.271C335.801 411.701 335.721 411.151 335.631 410.601V412.291Z\" fill=\"black\"/>\n<path d=\"M330.67 417.801V410.601L335.43 410.231L335.14 407.331L335.35 407.311L335.64 410.221L340.54 409.841C340.64 410.521 340.74 411.201 340.8 411.911L341.15 416.751L330.67 417.801Z\" fill=\"black\"/>\n<path d=\"M1.85938 240.671H1.95938V347.501H1.93938V388.811L62.2594 388.851V760.141H62.5394V779.791H152.529L152.269 760.141H152.289V388.511L212.199 388.621V378.271H212.259V240.821H212.279V193.931L1.85938 193.811V240.671ZM23.9794 241.391H190.259V347.261L130.269 347.161V388.471H130.289V736.911H84.2594V355.041H84.2394V347.521L23.9794 347.501V241.391Z\" fill=\"black\"/>\n<path d=\"M153.359 780.61H61.7191V760.961H61.4391V389.67L1.11906 389.63L1.13906 241.49L1.03906 240.67V192.98H1.85906L213.099 193.11L213.019 389.44L153.119 389.34V760.961H153.099L153.359 780.61ZM63.3591 778.961H151.699L151.439 759.32H151.469V387.69L211.379 387.79L211.459 194.76L2.67906 194.63V239.85H2.77906L2.75906 387.98L63.0791 388.03V759.32H63.3591V778.961ZM131.109 737.73H83.4391L83.4191 348.34L23.1591 348.32V240.57H191.079V348.09L131.089 347.98L131.109 737.73ZM85.0791 736.091H129.469V389.29L129.449 388.47V346.33L189.439 346.44V242.21H24.7991V346.67L85.0591 346.69L85.0791 736.091Z\" fill=\"black\"/>\n<path d=\"M1458.14 761.711H1458.16V599.541H1457.95V583.511L1372.95 583.391V193.981L1280.93 193.811V235.121H1280.95V736.531H1280.76V786.351H1458.14V761.711ZM1434.22 736.421H1304.89V242.941H1349V624.821H1434.22V736.421Z\" fill=\"black\"/>\n<path d=\"M1458.96 787.17H1279.94V735.701H1280.13V235.94L1280.11 235.12V192.98L1373.77 193.15V582.56L1458.77 582.69V598.711H1458.98L1458.96 787.17ZM1281.58 785.521H1457.32L1457.34 600.36H1457.13V584.341L1372.12 584.211V194.8L1281.75 194.63L1281.77 737.35H1281.58V785.521ZM1435.04 737.24H1304.07V242.11H1349.82V624H1435.04V737.24ZM1305.71 735.6H1433.4V625.651H1348.18V243.76H1305.71V735.6Z\" fill=\"black\"/>\n<path d=\"M1149.36 567.791H1250.56V567.341H1250.58V526.031H1250.56V405.621H1250.52V403.181L1149.36 403.161V379.571H1251.74V193.831L1057.36 193.811V761.451H1057.38V786.091H1251.74V631.271H1251.87V589.941L1149.36 589.921V567.791ZM1227.82 631.251V736.171H1081.31V242.681H1227.82V338.071L1125.29 338.151V379.461H1125.42V403.161H1125.14V444.471L1226.61 444.491V526.051L1125.48 526.141V542.521H1125.42V589.921H1125.33V631.231L1227.82 631.251Z\" fill=\"black\"/>\n<path d=\"M1252.56 786.92H1056.56L1056.54 192.98L1252.56 193V380.39H1150.18V402.33L1251.34 402.35L1251.38 568.61H1150.18V589.091L1252.69 589.11V632.091H1252.56V786.92ZM1058.21 785.271H1250.92V630.44H1251.05V590.76L1148.54 590.74V566.961H1249.74L1249.7 404L1148.54 403.98V378.74H1250.92V194.65L1058.18 194.63V760.63L1058.21 761.451V785.271ZM1228.64 736.99H1080.49V241.86H1228.64V338.89L1126.11 338.97V378.64L1126.24 379.46V403.98H1125.96V443.65L1227.44 443.67V526.88L1126.3 526.961L1126.15 630.401L1228.64 630.42V736.99ZM1082.13 735.341H1227V632.07L1124.51 632.05L1124.66 525.31L1225.8 525.23V445.31L1124.32 445.29V402.33H1124.59V380.29L1124.47 379.46V337.33L1227 337.24V243.51H1082.13V735.341Z\" fill=\"black\"/>\n<path d=\"M1033.22 193.811H930.63L926 228.351L888.9 452.461L852.93 235.101L847.35 193.811H744.74L749.76 224.241L835.11 758.571L838.78 780.781H938.78L941.63 764.231H941.82L1027.14 230.011L1033.22 193.811ZM921.72 737.971L856.09 737.881L777.42 242.981H830.35L888.9 599.261L947.48 242.981H1000.39L921.72 737.971Z\" fill=\"black\"/>\n<path d=\"M939.469 781.61H838.08L834.299 758.711L748.95 224.37L743.77 192.98H848.07L853.74 234.98L888.909 447.43L925.19 228.22L929.909 192.98H1034.19L1027.95 230.14L942.52 765.05H942.32L939.469 781.61ZM839.469 779.961H938.08L940.94 763.41H941.12L1026.33 229.88L1032.25 194.63H931.34L926.82 228.46L888.909 457.49L852.12 235.23L846.64 194.63H745.7L750.57 224.11L835.919 758.44L839.469 779.961ZM922.419 738.79L855.39 738.711L855.28 738.01L776.46 242.16H831.049L831.169 242.85L888.909 594.201L946.78 242.16H1001.35L1001.2 243.11L922.419 738.79ZM856.789 737.06L921.02 737.141L999.43 243.8H948.169L888.909 604.331L829.659 243.8H778.38L856.789 737.06Z\" fill=\"black\"/>\n<path d=\"M796.478 761.751H796.798L794.538 747.571L792.888 735.641H792.618L711.118 225.281L706.808 193.811H607.258L603.388 222.191L521.388 735.591H521.048L519.038 750.281L517.208 761.751H517.458L514.838 780.741L616.418 781.991L619.498 757.231L626.978 701.091H687.028L693.588 750.411L697.518 782.031L799.098 780.781L796.478 761.751ZM715.678 734.721L707.828 675.801H606.178L598.328 734.681L545.708 735.321L624.338 242.981H689.668L768.298 735.341L715.678 734.721Z\" fill=\"black\"/>\n<path d=\"M696.798 782.87L692.778 750.51L686.308 701.91H627.698L620.318 757.341L617.148 782.82L513.898 781.55L516.518 762.57H516.238L518.228 750.151L520.328 734.771H520.688L602.578 222.06L606.538 192.98H707.528L711.928 225.17L793.318 734.81H793.608L795.348 747.461L797.758 762.57H797.428L800.038 781.6H799.108L696.798 782.87ZM626.258 700.26H687.748L694.408 750.3L698.238 781.201L798.158 779.97L795.538 760.93H795.838L793.728 747.701L792.178 736.461H791.918L710.308 225.41L706.098 194.63H607.968L604.208 222.3L522.088 736.42H521.768L519.858 750.391L518.168 760.93H518.398L515.778 779.93L615.698 781.16L618.688 757.13L626.258 700.26ZM769.258 736.18L714.958 735.54L714.868 734.831L707.108 676.62H606.898L599.048 735.5L544.748 736.151L544.898 735.19L623.638 242.16H690.368L690.478 242.85L769.258 736.18ZM716.398 733.91L767.328 734.5L688.968 243.8H625.038L546.678 734.48L597.608 733.87L605.458 674.98H708.538L716.398 733.91Z\" fill=\"black\"/>\n<path d=\"M693.219 563.81L657.019 361.83L656.959 362.17L656.689 360.74L620.459 562.83H620.949L620.779 563.81\" fill=\"black\"/>\n<path d=\"M692.419 563.95L657.039 366.59L656.999 366.81L656.709 365.29L621.439 562.01H621.929L621.589 563.95L619.479 563.66L656.669 356.2L656.919 357.53L656.999 357.07L694.029 563.66L692.419 563.95Z\" fill=\"black\"/>\n<path d=\"M430.919 567.63C438.709 557.42 448.339 540.95 456.149 515.58C465.499 485.18 470.259 448.7 470.259 407.16C470.259 363.58 464.599 323.37 454.209 291.81L455.479 291.77H454.289C454.169 291.49 454.039 291.24 453.929 290.96C452.239 285.92 451.589 281.09 449.669 276.51C446.819 269.75 446.079 262.31 442.739 256.65C431.889 233.95 422.429 215.36 395.529 202.87C375.619 193.61 345.369 193.74 324.669 193.82C322.729 193.82 320.809 193.84 318.869 193.84C298.579 193.84 256.579 194.25 256.159 194.25L245.139 194.35L245.729 216.4H245.559V738.22H245.469V781.33L337.509 781.46V760.45H337.529V597.12H340.359L371.339 760.45H371.549L375.579 781.67L479.569 780.42L468.649 737.58L430.919 567.63ZM443.309 735.29L410.589 735.48H390.799L359.809 572.17H313.609V735.17H313.439V735.48H269.329V242H269.499V241.68H377.439C379.249 241.68 381.169 241.81 383.159 242.13C383.829 242.34 384.489 242.57 385.139 242.81C385.799 243.04 386.429 243.27 387.069 243.53C399.139 248.38 408.729 260.89 417.979 272.99C418.692 273.923 419.389 274.833 420.069 275.72C421.919 278.14 423.819 281.19 425.619 284.46C425.959 285.22 426.289 285.98 426.629 286.77C439.319 316.89 446.309 359.64 446.309 407.16C446.309 446.05 441.959 479.9 433.389 507.76C429.969 518.88 426.189 527.87 422.559 535.03C417.259 545.61 412.209 552.27 408.939 555.96L404.779 560.68L443.479 734.98H443.249L443.309 735.29Z\" fill=\"black\"/>\n<path d=\"M374.899 782.5L370.869 761.28H370.659L370.529 760.61L339.679 597.94H338.349V761.28H338.329V782.28L244.649 782.16L244.739 215.57H244.879L244.289 193.54L258.159 193.41C293.669 193.09 310.769 193.02 318.869 193.02L324.669 193C345.069 192.93 375.809 192.79 395.879 202.13C423.779 215.08 433.349 235.1 443.479 256.29C445.419 259.57 446.479 263.4 447.599 267.45C448.399 270.35 449.229 273.35 450.419 276.19C451.559 278.88 452.239 281.59 452.959 284.46C453.469 286.49 453.999 288.59 454.709 290.7C454.739 290.78 454.779 290.86 454.819 290.95H455.479L455.499 292.59H455.329C465.629 324.4 471.079 363.98 471.079 407.16C471.079 450.34 466.319 485.33 456.939 515.82C450.449 536.88 441.999 554.37 431.799 567.83L469.449 737.4L480.619 781.23L374.899 782.5ZM372.009 759.63H372.229L376.259 780.84L478.509 779.61L467.849 737.79L430.029 567.44L430.269 567.13C440.449 553.79 448.889 536.36 455.369 515.33C464.699 485 469.439 448.6 469.439 407.16C469.439 363.68 463.899 323.88 453.429 292.07L453.079 291.02C452.389 288.9 451.869 286.85 451.369 284.86C450.659 282.06 449.989 279.41 448.909 276.83C447.679 273.9 446.829 270.84 446.019 267.89C444.919 263.95 443.889 260.22 442.039 257.07C431.999 236.08 422.549 216.32 395.189 203.62C375.449 194.44 344.909 194.56 324.699 194.65L318.869 194.67C310.779 194.67 293.679 194.74 258.179 195.05C256.929 195.06 256.209 195.07 256.159 195.07L245.979 195.17L246.569 217.22H246.379V739.04H246.289V780.51L336.689 780.63L336.709 596.29H341.039L341.169 596.96L372.009 759.63ZM410.589 736.31H390.119L389.989 735.64L359.129 572.99H314.429V735.99H314.259V736.31H268.509V241.18H268.679V240.86H377.439C379.439 240.86 381.409 241.01 383.289 241.31C384.089 241.56 384.759 241.79 385.419 242.03C386.079 242.27 386.719 242.5 387.369 242.76C399.699 247.72 409.319 260.31 418.629 272.49C419.342 273.423 420.039 274.333 420.719 275.22C422.489 277.53 424.379 280.51 426.339 284.06C426.709 284.89 427.049 285.65 427.389 286.44C440.119 316.66 447.129 359.53 447.129 407.16C447.129 446.14 442.769 480.07 434.169 508C431.099 518.02 427.429 527.24 423.289 535.41C417.949 546.07 412.869 552.76 409.549 556.5L405.669 560.91L444.509 735.8H444.249L444.309 736.11L410.589 736.31ZM391.479 734.66H410.589L442.309 734.48L442.249 734.15H442.459L403.889 560.45L408.319 555.41C411.579 551.74 416.559 545.17 421.829 534.66C425.929 526.58 429.549 517.44 432.599 507.51C441.149 479.74 445.489 445.98 445.489 407.16C445.489 359.75 438.529 317.11 425.879 287.09C425.539 286.31 425.209 285.55 424.869 284.79C422.989 281.37 421.139 278.47 419.419 276.23C418.739 275.337 418.042 274.423 417.329 273.49C408.149 261.49 398.669 249.08 386.759 244.29C386.139 244.04 385.509 243.81 384.869 243.58C384.219 243.35 383.579 243.12 382.919 242.91C381.229 242.65 379.349 242.51 377.439 242.51H270.319V242.83H270.149V734.66H312.619V734.34H312.789V571.35H360.489L360.609 572.02L391.479 734.66Z\" fill=\"black\"/>\n<path d=\"M359.739 340.341H316.039V455.621H335.139C339.109 455.751 343.629 455.921 346.779 456.021C352.859 456.261 355.479 456.341 356.469 456.341H356.659C361.429 456.261 370.979 456.111 376.589 445.701C383.009 436.841 387.719 421.521 387.719 397.541C387.719 380.691 385.309 367.021 380.519 356.931C375.539 346.381 367.959 340.341 359.739 340.341ZM333.239 420.071V418.061L333.999 417.991C334.109 418.611 334.179 419.121 334.219 419.631L334.249 420.021L333.239 420.071ZM335.629 423.131V421.431C335.719 421.981 335.799 422.531 335.839 423.111L335.629 423.131Z\" fill=\"black\"/>\n<path d=\"M356.469 457.171C355.459 457.171 352.819 457.081 346.749 456.851L342.529 456.701C340.139 456.611 337.529 456.521 335.119 456.441H315.219V339.511H359.739C368.299 339.511 376.139 345.731 381.259 356.581C386.089 366.751 388.539 380.531 388.539 397.541C388.539 419.181 384.639 436.001 377.259 446.191C371.479 456.901 361.499 457.081 356.709 457.171H356.469ZM316.859 454.801H335.139C337.579 454.871 340.199 454.971 342.579 455.051L346.809 455.201C352.779 455.431 355.489 455.521 356.469 455.521H356.659C361.509 455.431 370.499 455.271 375.869 445.311C380.929 438.311 386.899 424.431 386.899 397.541C386.899 380.781 384.499 367.231 379.779 357.291C374.939 347.041 367.639 341.161 359.739 341.161H316.859V454.801ZM334.809 424.041V421.431L336.439 421.311C336.529 421.881 336.619 422.451 336.659 423.051L336.719 423.851L334.809 424.041ZM332.419 420.941V417.311L334.669 417.091L334.799 417.841C334.919 418.501 334.999 419.031 335.039 419.561L335.139 420.801L332.419 420.941Z\" fill=\"black\"/>\n<path d=\"M334 407.15L333.24 407.23V409.24L334.25 409.18L334.22 408.79C334.18 408.29 334.11 407.78 334 407.15ZM333.62 408.84V407.23C333.72 407.74 333.8 408.27 333.84 408.82L333.62 408.84Z\" fill=\"black\"/>\n<path d=\"M332.42 410.111V406.481L334.67 406.261L334.8 407.011C334.92 407.661 335 408.191 335.04 408.721L335.14 409.961L332.42 410.111Z\" fill=\"black\"/>\n<path d=\"M333.619 408.84L333.839 408.82C333.799 408.27 333.719 407.74 333.619 407.23V408.84Z\" fill=\"black\"/>\n<path d=\"M332.799 409.72V407.23L334.429 407.08C334.529 407.62 334.609 408.17 334.659 408.75L334.729 409.59L332.799 409.72Z\" fill=\"black\"/>\n<path d=\"M1449.4 110.931C1445.93 110.931 1441.96 120.621 1441.96 133.871C1441.96 147.121 1444.89 158.281 1448.36 158.281C1451.83 158.281 1454.76 147.091 1454.76 133.871C1454.76 120.651 1452.86 110.931 1449.4 110.931Z\" fill=\"black\"/>\n<path d=\"M1448.36 159.1C1443.84 159.1 1441.14 146.27 1441.14 133.87C1441.14 121.47 1444.92 110.11 1449.39 110.11C1454.98 110.11 1455.58 126.72 1455.58 133.87C1455.58 146.27 1452.88 159.1 1448.36 159.1ZM1449.39 111.76C1446.76 111.76 1442.78 120.58 1442.78 133.87C1442.78 148.27 1446.09 157.45 1448.36 157.45C1450.63 157.45 1453.94 148.27 1453.94 133.87C1453.94 119.47 1451.65 111.76 1449.39 111.76Z\" fill=\"black\"/>\n<path d=\"M32.0008 115.38H16.8808V3.33984H4.80078V155.54H32.0008V115.38Z\" fill=\"black\"/>\n<path d=\"M32.8207 156.36H3.9707V2.50977H17.7007V114.56H32.8207V156.36ZM5.6207 154.71H31.1807V116.21H16.0607V4.15977H5.6207V154.71Z\" fill=\"black\"/>\n<path d=\"M86.8415 158.28C99.1715 158.28 108.681 126.33 108.681 79.5503C108.681 32.7703 99.1715 0.820312 86.8415 0.820312C74.5115 0.820312 65.0215 32.7703 65.0215 79.5503C65.0215 126.33 74.5315 158.28 86.8415 158.28ZM86.8415 41.4503C92.6515 41.4503 96.4215 58.3303 96.4215 79.5503C96.4215 100.77 92.6515 117.65 86.8415 117.65C81.0315 117.65 77.2815 100.78 77.2815 79.5503C77.2815 58.3203 81.0515 41.4503 86.8415 41.4503Z\" fill=\"black\"/>\n<path d=\"M86.8412 159.1C73.5112 159.1 64.2012 126.39 64.2012 79.55C64.2012 32.71 73.5112 0 86.8412 0C100.171 0 109.501 32.71 109.501 79.55C109.501 126.39 100.181 159.1 86.8412 159.1ZM86.8412 1.65C74.8712 1.65 65.8412 35.14 65.8412 79.55C65.8412 123.96 74.8712 157.45 86.8412 157.45C98.8112 157.45 107.861 123.96 107.861 79.55C107.861 35.14 98.8212 1.65 86.8412 1.65ZM86.8412 118.48C79.6712 118.48 76.4612 98.93 76.4612 79.55C76.4612 60.17 79.6712 40.63 86.8412 40.63C94.0112 40.63 97.2412 60.18 97.2412 79.55C97.2412 98.92 94.0312 118.48 86.8412 118.48ZM86.8412 42.27C82.5512 42.27 78.1012 56.22 78.1012 79.55C78.1012 102.88 82.5512 116.83 86.8412 116.83C91.1312 116.83 95.6012 103.76 95.6012 79.55C95.6012 55.34 91.0912 42.27 86.8412 42.27Z\" fill=\"black\"/>\n<path d=\"M164.06 158.28C176.38 158.28 185.89 126.33 185.89 79.5503C185.89 32.7703 176.38 0.820312 164.06 0.820312C151.74 0.820312 142.23 32.7703 142.23 79.5503C142.23 126.33 151.74 158.28 164.06 158.28ZM164.06 41.4503C169.86 41.4503 173.63 58.3303 173.63 79.5503C173.63 100.77 169.86 117.65 164.06 117.65C158.26 117.65 154.49 100.78 154.49 79.5503C154.49 58.3203 158.26 41.4503 164.06 41.4503Z\" fill=\"black\"/>\n<path d=\"M164.06 159.1C150.72 159.1 141.41 126.39 141.41 79.55C141.41 32.71 150.72 0 164.06 0C177.4 0 186.71 32.71 186.71 79.55C186.71 126.39 177.39 159.1 164.06 159.1ZM164.06 1.65C152.08 1.65 143.05 35.14 143.05 79.55C143.05 123.96 152.08 157.45 164.06 157.45C176.04 157.45 185.07 123.96 185.07 79.55C185.07 35.14 176.03 1.65 164.06 1.65ZM164.06 118.48C156.88 118.48 153.67 98.93 153.67 79.55C153.67 60.17 156.88 40.63 164.06 40.63C171.24 40.63 174.45 60.18 174.45 79.55C174.45 98.92 171.23 118.48 164.06 118.48ZM164.06 42.27C159.76 42.27 155.31 56.22 155.31 79.55C155.31 102.88 159.76 116.83 164.06 116.83C168.36 116.83 172.81 103.76 172.81 79.55C172.81 55.34 168.3 42.27 164.06 42.27Z\" fill=\"black\"/>\n<path d=\"M264.612 155.54L245.842 74.1398L263.952 3.33984H249.182L233.752 71.1398V3.33984H221.672V155.54H233.752L234.702 91.6199L249.902 155.54H264.612Z\" fill=\"black\"/>\n<path d=\"M265.642 156.36H249.252L235.432 98.2098L234.562 156.36H220.852V2.50977H234.572V63.8298L248.532 2.50977H265.012L246.682 74.1498L265.642 156.36ZM250.552 154.71H263.572L244.992 74.1298L245.042 73.9398L262.892 4.15977H249.842L232.932 78.4398V4.15977H222.492V154.71H232.942L233.982 85.0298L250.552 154.71Z\" fill=\"black\"/>\n<path d=\"M305.271 3.33984H293.191V155.54H305.271V3.33984Z\" fill=\"black\"/>\n<path d=\"M306.091 156.36H292.371V2.50977H306.091V156.36ZM294.011 154.71H304.451V4.15977H294.011V154.71Z\" fill=\"black\"/>\n<path d=\"M355.301 67.6599L370.011 155.54H381.611V3.33984H369.531V86.2098L355.661 3.33984H343.221V155.54H355.301V67.6599Z\" fill=\"black\"/>\n<path d=\"M382.43 156.36H369.31L369.2 155.67L356.12 77.5398V156.36H342.4V2.50977H356.35L368.71 76.3298V2.50977H382.43V156.36ZM370.7 154.71H380.79V4.15977H370.35V86.2098L368.72 86.3498L354.96 4.15977H344.04V154.71H354.48V67.6598L356.11 67.5298L370.7 154.71Z\" fill=\"black\"/>\n<path d=\"M550.691 98.7198H568.451V58.5498H550.691V43.4998H568.861V3.33984H538.611V155.54H550.691V98.7198Z\" fill=\"black\"/>\n<path d=\"M551.511 156.36H537.791V2.50977H569.681V44.3298H551.511V57.7298H569.271V99.5498H551.511V156.36ZM539.431 154.71H549.871V97.8998H567.631V59.3798H549.871V42.6798H568.041V4.15977H539.431V154.71Z\" fill=\"black\"/>\n<path d=\"M624.672 158.28C637.002 158.28 646.512 126.33 646.512 79.5503C646.512 32.7703 637.002 0.820312 624.672 0.820312C612.342 0.820312 602.852 32.7703 602.852 79.5503C602.852 126.33 612.362 158.28 624.672 158.28ZM624.672 41.4503C630.472 41.4503 634.242 58.3303 634.242 79.5503C634.242 100.77 630.472 117.65 624.672 117.65C618.872 117.65 615.112 100.78 615.112 79.5503C615.112 58.3203 618.872 41.4503 624.672 41.4503Z\" fill=\"black\"/>\n<path d=\"M624.671 159.1C611.341 159.1 602.031 126.39 602.031 79.55C602.031 32.71 611.341 0 624.671 0C638.001 0 647.331 32.71 647.331 79.55C647.331 126.39 638.011 159.1 624.671 159.1ZM624.671 1.65C612.701 1.65 603.671 35.14 603.671 79.55C603.671 123.96 612.701 157.45 624.671 157.45C636.641 157.45 645.691 123.96 645.691 79.55C645.691 35.14 636.651 1.65 624.671 1.65ZM624.671 118.48C617.501 118.48 614.291 98.93 614.291 79.55C614.291 60.17 617.501 40.63 624.671 40.63C631.841 40.63 635.061 60.18 635.061 79.55C635.061 98.92 631.851 118.48 624.671 118.48ZM624.671 42.27C620.381 42.27 615.931 56.22 615.931 79.55C615.931 102.88 620.381 116.83 624.671 116.83C628.961 116.83 633.421 102.89 633.421 79.55C633.421 56.21 628.971 42.27 624.671 42.27Z\" fill=\"black\"/>\n<path d=\"M694.371 91.4898H698.731L707.681 156.74H721.431L710.751 101.69C713.921 95.7498 717.931 81.8298 717.931 55.5998C717.931 27.0698 712.901 3.33984 703.571 3.33984H682.291V155.54H694.371V91.4898ZM694.371 38.1298H701.721C703.751 38.1298 705.671 47.1598 705.671 55.3698C705.671 63.5798 703.751 72.8398 701.721 72.8398H694.371V38.1298Z\" fill=\"black\"/>\n<path d=\"M722.421 157.57H706.961L698.021 92.3198H695.191V156.36H681.461V2.50977H703.571C714.771 2.50977 718.751 31.1098 718.751 55.5998C718.751 84.6598 713.871 97.4598 711.611 101.82L722.421 157.57ZM708.391 155.92H720.431L709.891 101.56L710.021 101.3C712.151 97.3198 717.111 84.8898 717.111 55.5998C717.111 26.3098 711.541 4.15977 703.571 4.15977H683.111V154.71H693.551V90.6698H699.451L708.391 155.92ZM701.721 73.6598H693.551V37.2998H701.721C705.091 37.2998 706.491 49.0698 706.491 55.3698C706.491 61.6698 705.091 73.6598 701.721 73.6598ZM695.191 72.0098H701.721C702.781 71.6498 704.851 64.3698 704.851 55.3698C704.851 46.3698 702.781 39.3098 701.701 38.9498H695.191V72.0098Z\" fill=\"black\"/>\n<path d=\"M813.962 158.281C824.672 158.281 831.182 138.881 831.182 105.341C831.182 48.7608 809.002 61.0708 809.002 46.7008C809.002 42.8208 810.232 39.5608 812.342 38.3608C815.382 36.6308 820.802 37.1608 828.142 50.7008L830.222 22.2808C825.682 8.13078 819.822 1.05078 813.302 1.05078C802.362 1.05078 796.742 25.7008 796.742 51.4908C796.742 111.501 818.982 96.6708 818.982 111.271C818.982 117.201 816.832 119.481 814.562 119.481C809.182 119.481 802.202 113.061 796.742 105.241L795.422 134.101C799.672 148.691 805.472 158.281 813.962 158.281Z\" fill=\"black\"/>\n<path d=\"M813.962 159.1C805.812 159.1 799.492 151 794.632 134.33L794.602 134.19V134.06L796.032 102.79L797.412 104.77C803.392 113.33 809.962 118.66 814.562 118.66C816.782 118.66 818.162 115.83 818.162 111.27C818.162 106.71 816.052 105.49 812.852 103.36C806.112 98.8805 795.922 92.1205 795.922 51.4905C795.922 16.0805 804.652 0.230469 813.302 0.230469C820.302 0.230469 826.422 7.77047 831.002 22.0305L831.052 22.1805V22.3405L828.762 53.5505L827.422 51.0905C822.512 42.0405 818.702 39.3505 816.372 38.6805C815.072 38.3105 813.852 38.4405 812.752 39.0705C810.942 40.1005 809.822 43.0305 809.822 46.7005C809.822 51.0905 812.002 52.6805 815.292 55.0805C821.942 59.9505 832.002 67.3005 832.002 105.34C832.002 139.51 825.432 159.1 813.962 159.1ZM796.252 134C800.872 149.78 806.662 157.45 813.962 157.45C824.232 157.45 830.362 137.97 830.362 105.34C830.362 68.1305 820.712 61.0805 814.322 56.4205C811.032 54.0105 808.182 51.9305 808.182 46.7005C808.182 42.3705 809.592 38.9805 811.942 37.6405C813.422 36.8005 815.112 36.6105 816.822 37.1005C820.242 38.0805 823.832 41.7205 827.522 47.9405L829.392 22.3805C825.062 8.97047 819.502 1.88047 813.302 1.88047C802.972 1.88047 797.562 26.8305 797.562 51.4905C797.562 91.2305 807.312 97.7005 813.762 101.99C817.002 104.14 819.802 106 819.802 111.27C819.802 119.65 815.792 120.3 814.562 120.3C809.732 120.3 803.432 115.61 797.452 107.63L796.252 134Z\" fill=\"black\"/>\n<path d=\"M886.172 158.28C898.492 158.28 908.002 126.33 908.002 79.5503C908.002 32.7703 898.492 0.820312 886.172 0.820312C873.852 0.820312 864.352 32.7703 864.352 79.5503C864.352 126.33 873.862 158.28 886.172 158.28ZM886.172 41.4503C891.982 41.4503 895.742 58.3303 895.742 79.5503C895.742 100.77 891.982 117.65 886.172 117.65C880.362 117.65 876.612 100.78 876.612 79.5503C876.612 58.3203 880.372 41.4503 886.172 41.4503Z\" fill=\"black\"/>\n<path d=\"M886.171 159.1C872.841 159.1 863.531 126.39 863.531 79.55C863.531 32.71 872.841 0 886.171 0C899.501 0 908.821 32.71 908.821 79.55C908.821 126.39 899.511 159.1 886.171 159.1ZM886.171 1.65C874.201 1.65 865.171 35.14 865.171 79.55C865.171 123.96 874.201 157.45 886.171 157.45C898.141 157.45 907.181 123.96 907.181 79.55C907.181 35.14 898.151 1.65 886.171 1.65ZM886.171 118.48C879.001 118.48 875.791 98.93 875.791 79.55C875.791 60.17 879.001 40.63 886.171 40.63C893.341 40.63 896.561 60.18 896.561 79.55C896.561 98.92 893.351 118.48 886.171 118.48ZM886.171 42.27C881.871 42.27 877.431 56.22 877.431 79.55C877.431 102.88 881.871 116.83 886.171 116.83C890.471 116.83 894.921 103.76 894.921 79.55C894.921 55.34 890.411 42.27 886.171 42.27Z\" fill=\"black\"/>\n<path d=\"M1059.44 115.38H1041.27V98.7198H1059.03V58.5498H1041.27V43.4998H1059.44V3.33984H1029.18V155.54H1059.44V115.38Z\" fill=\"black\"/>\n<path d=\"M1060.26 156.36H1028.36V2.50977H1060.26V44.3298H1042.09V57.7298H1059.85V99.5498H1042.09V114.56H1060.26V156.36ZM1030 154.71H1058.62V116.21H1040.45V97.8998H1058.21V59.3798H1040.45V42.6798H1058.62V4.15977H1030V154.71Z\" fill=\"black\"/>\n<path d=\"M1104.25 155.54H1116.34V43.4998H1126.98V3.33984H1093.55V43.4998H1104.25V155.54Z\" fill=\"black\"/>\n<path d=\"M1117.16 156.36H1103.43V44.3298H1092.73V2.50977H1127.8V44.3298H1117.16V156.36ZM1105.07 154.71H1115.52V42.6798H1126.16V4.15977H1094.38V42.6798H1105.07V154.71Z\" fill=\"black\"/>\n<path d=\"M1173.79 97.3498H1188.09V155.54H1200.16V3.33984H1188.09V57.1798H1173.79V3.33984H1161.71V155.54H1173.79V97.3498Z\" fill=\"black\"/>\n<path d=\"M1200.98 156.36H1187.27V98.1798H1174.61V156.36H1160.89V2.50977H1174.61V56.3598H1187.27V2.50977H1200.98V156.36ZM1188.91 154.71H1199.34V4.15977H1188.91V58.0098H1172.97V4.15977H1162.53V154.71H1172.97V96.5298H1188.91V154.71Z\" fill=\"black\"/>\n<path d=\"M1250.25 3.33984H1238.17V155.54H1250.25V3.33984Z\" fill=\"black\"/>\n<path d=\"M1251.07 156.36H1237.35V2.50977H1251.07V156.36ZM1238.99 154.71H1249.43V4.15977H1238.99V154.71Z\" fill=\"black\"/>\n<path d=\"M1300.3 67.6599L1315 155.54H1326.61V3.33984H1314.53V86.2098L1300.65 3.33984H1288.22V155.54H1300.3V67.6599Z\" fill=\"black\"/>\n<path d=\"M1327.43 156.36H1314.31L1314.19 155.67L1301.12 77.5398V156.36H1287.4V2.50977H1301.35L1313.71 76.3298V2.50977H1327.43V156.36ZM1315.7 154.71H1325.79V4.15977H1315.35V86.2098L1313.72 86.3498L1299.96 4.15977H1289.04V154.71H1299.48V67.6598L1301.11 67.5298L1315.7 154.71Z\" fill=\"black\"/>\n<path d=\"M1384.34 158.28C1392.17 158.28 1398.15 146.18 1402.58 127.47V75.9303L1386.69 75.9003V99.9303L1390.56 99.9703V110.81C1389.07 115.11 1386.21 122.27 1381.89 119.4C1379.37 117.71 1377.38 111.28 1376.78 108.26C1374.92 98.9003 1374.65 89.0803 1374.65 79.5503C1374.65 58.3303 1378.54 41.4503 1384.34 41.4503C1387.92 41.4503 1390.56 45.6503 1391.69 55.0003L1401.86 35.1603C1399.34 15.5303 1393.85 0.820312 1384.34 0.820312C1372.26 0.820312 1362.39 30.7203 1362.39 79.5503C1362.39 128.38 1372.26 158.28 1384.34 158.28Z\" fill=\"black\"/>\n<path d=\"M1384.34 159.1C1370.93 159.1 1361.57 126.39 1361.57 79.55C1361.57 32.71 1370.93 0 1384.34 0C1395.77 0 1400.62 19.06 1402.67 35.05L1402.71 35.31L1391.19 57.77L1390.87 55.1C1390.17 49.25 1388.46 42.27 1384.34 42.27C1379.98 42.27 1375.47 56.22 1375.47 79.55C1375.47 88.84 1375.73 98.72 1377.58 108.09C1378.27 111.55 1380.26 117.32 1382.35 118.71C1383.11 119.22 1383.82 119.35 1384.51 119.12C1387.06 118.26 1389.04 112.7 1389.74 110.67V100.78L1385.87 100.75V75.07L1403.4 75.11L1403.37 127.66C1398.44 148.52 1392.03 159.1 1384.34 159.1ZM1384.34 1.65C1373.84 1.65 1363.21 28.41 1363.21 79.55C1363.21 130.69 1373.84 157.45 1384.34 157.45C1391.06 157.45 1397.09 147.05 1401.76 127.38V76.76L1387.51 76.73V99.11L1391.38 99.15L1391.33 111.08C1389.97 115.02 1388.02 119.67 1385.03 120.68C1383.85 121.08 1382.64 120.88 1381.44 120.08C1378.46 118.09 1376.48 110.99 1375.97 108.42C1374.09 98.9 1373.83 88.92 1373.83 79.55C1373.83 60.8 1377.12 40.63 1384.34 40.63C1388.21 40.63 1390.82 44.56 1392.13 52.33L1401.01 35.01C1398.22 13.49 1392.3 1.65 1384.34 1.65Z\" fill=\"black\"/>\n<path d=\"M436.061 156.94C443.901 156.94 449.871 144.94 454.301 126.4V75.3204L438.421 75.2803V99.1003L442.281 99.1404V109.89C440.801 114.15 437.931 121.24 433.621 118.4C431.091 116.73 429.101 110.35 428.501 107.35C426.651 98.0804 426.381 88.3503 426.381 78.9004C426.381 57.8604 430.271 41.1304 436.061 41.1304C439.651 41.1304 442.281 45.3004 443.411 54.5704L453.581 34.9004C451.061 15.4404 445.571 0.860352 436.061 0.860352C423.981 0.860352 414.111 30.4904 414.111 78.9004C414.111 127.31 423.981 156.94 436.061 156.94Z\" fill=\"black\"/>\n<path d=\"M436.061 157.76C422.661 157.76 413.291 125.33 413.291 78.9C413.291 32.47 422.661 0.0400391 436.061 0.0400391C447.501 0.0400391 452.351 18.94 454.401 34.79L454.431 35.05L454.311 35.28L442.921 57.31L442.601 54.67C441.891 48.87 440.181 41.96 436.061 41.96C431.711 41.96 427.201 55.78 427.201 78.9C427.201 88.11 427.451 97.91 429.311 107.19C429.991 110.62 431.981 116.33 434.071 117.71C434.841 118.22 435.551 118.35 436.241 118.11C438.791 117.25 440.761 111.75 441.461 109.75V99.95L437.601 99.92V74.46L455.121 74.49L455.101 126.59C450.161 147.27 443.761 157.76 436.061 157.76ZM436.061 1.69004C425.561 1.69004 414.941 28.21 414.941 78.9C414.941 129.59 425.561 156.11 436.061 156.11C442.791 156.11 448.811 145.81 453.481 126.3V76.14L439.241 76.11V98.29L443.101 98.32L443.061 110.16C441.701 114.06 439.751 118.66 436.771 119.68C435.581 120.08 434.371 119.88 433.171 119.08C430.181 117.11 428.211 110.07 427.701 107.52C425.811 98.09 425.561 88.2 425.561 78.9C425.561 60.32 428.841 40.31 436.061 40.31C439.931 40.31 442.551 44.21 443.861 51.92L452.741 34.75C449.941 13.43 444.021 1.69004 436.061 1.69004Z\" fill=\"black\"/>\n<path d=\"M1450.16 35.7408C1452.01 35.7408 1453.01 36.9808 1452.89 40.1908C1452.64 47.2508 1442.27 57.8708 1442.27 82.7508C1442.27 91.8708 1443.02 97.1508 1443.98 102.171L1453.43 93.9508C1453.13 92.5808 1452.67 91.6408 1452.67 87.7608C1452.67 72.2608 1461.16 69.9708 1461.16 37.8008C1461.16 15.2108 1456.08 1.05078 1448 1.05078C1443.34 1.05078 1438.2 7.67078 1434.73 21.8208L1440.28 48.4508C1441.78 42.5208 1447.32 35.7408 1450.16 35.7408Z\" fill=\"black\"/>\n<path d=\"M1443.44 103.73L1443.17 102.33C1442.11 96.7405 1441.45 91.5105 1441.45 82.7505C1441.45 66.1105 1446.12 55.6005 1449.21 48.6505C1450.76 45.1505 1451.99 42.3905 1452.07 40.1605C1452.13 38.5805 1451.9 37.5205 1451.41 37.0005C1451.23 36.8105 1450.9 36.5705 1450.16 36.5705C1448 36.5705 1442.6 42.6605 1441.08 48.6505L1440.21 52.1005L1433.89 21.8105L1433.93 21.6205C1437.27 8.03047 1442.4 0.230469 1448 0.230469C1456.62 0.230469 1461.98 14.6205 1461.98 37.8005C1461.98 56.9305 1458.97 65.6505 1456.55 72.6605C1454.91 77.4305 1453.49 81.5505 1453.49 87.7605C1453.49 90.8205 1453.79 91.9805 1454.05 93.0105C1454.11 93.2705 1454.17 93.5105 1454.23 93.7805L1454.33 94.2605L1443.44 103.73ZM1450.16 34.9205C1451.17 34.9205 1451.99 35.2305 1452.59 35.8605C1453.42 36.7205 1453.79 38.1505 1453.71 40.2205C1453.62 42.7705 1452.34 45.6605 1450.71 49.3305C1447.49 56.5605 1443.09 66.4605 1443.09 82.7505C1443.09 90.6405 1443.63 95.6105 1444.53 100.61L1452.51 93.6605C1452.5 93.5805 1452.48 93.5005 1452.45 93.4205C1452.17 92.3005 1451.85 91.0305 1451.85 87.7605C1451.85 81.2705 1453.31 77.0305 1455 72.1205C1457.38 65.2305 1460.34 56.6505 1460.34 37.8005C1460.34 15.9805 1455.5 1.88047 1448 1.88047C1444.37 1.88047 1439.21 7.12047 1435.57 21.8405L1440.48 45.3705C1442.76 40.0805 1447.33 34.9205 1450.16 34.9205Z\" fill=\"black\"/>\n<path d=\"M956.082 39.8102L966.712 155.51L966.762 156.26H974.732L983.752 42.0502L985.312 156.46L996.072 156.23V2.41016H976.372L970.762 94.4202L965.162 2.41016H943.832V156.25L954.802 156.17L956.082 39.8102Z\" fill=\"black\"/>\n<path d=\"M984.422 157.38L983.122 57.3398L975.562 157.16H965.932L965.812 155.58L956.782 57.3398L955.692 157.07L942.932 157.16V1.50977H966.012L970.762 79.6298L975.522 1.50977H996.972V157.12L984.422 157.38ZM982.862 39.7998H984.652L986.202 155.54L995.172 155.35V3.31977H977.222L971.662 94.4798H969.862L964.312 3.31977H944.732V155.34L953.922 155.28L955.182 39.7998H956.972L967.592 155.35H973.902L982.862 39.7998Z\" fill=\"black\"/>\n<path d=\"M78.37 823.32L0 1005.41H49.21L61.97 974.56H148.83L161.28 1005.41H210.49L132.43 823.32H78.37ZM73.81 940.43L105.4 862.09L136.98 940.43H73.81Z\" fill=\"black\"/>\n<path d=\"M356.14 938.53H409.6V960.37C401.4 967.19 384.4 974.29 366.48 974.29C329.73 974.29 302.99 948.9 302.99 914.5C302.99 880.1 329.73 854.71 366.48 854.71C388.05 854.71 405.36 865.63 414.46 878.46L450.31 861C435.13 839.43 408.7 820.32 366.48 820.32C307.25 820.32 258.65 856.89 258.65 914.5C258.65 972.11 307.25 1008.96 366.48 1008.96C403.23 1008.96 432.09 995.31 452.74 974.56V904.67H356.14V938.53Z\" fill=\"black\"/>\n<path d=\"M537.16 1005.41H680.53V971.28H580.29V930.06H678.4V895.93H580.29V857.44H680.53V823.32H537.16V1005.41Z\" fill=\"black\"/>\n<path d=\"M903.661 937.7L809.801 823.32H765.461V1005.41H808.591V886.65L905.181 1005.41H946.801V823.32H903.661V937.7Z\" fill=\"black\"/>\n<path d=\"M1364.04 896.48L1313.62 823.32H1264.41L1342.48 930.88V1005.41H1385.6V930.88L1463.06 823.32H1413.86L1364.04 896.48Z\" fill=\"black\"/>\n<path d=\"M1208.8 852.68C1189.81 831.13 1162.46 820.32 1133.12 820.32C1072.38 820.32 1025.3 858.54 1025.3 914.5C1025.3 970.46 1072.38 1008.69 1133.12 1008.69C1177.77 1008.69 1203.29 986.57 1217.87 963.92L1180.81 947.81C1172.31 962.83 1154.08 974.29 1133.12 974.29C1096.37 974.29 1069.64 948.9 1069.64 914.5C1069.64 880.1 1096.37 854.71 1133.12 854.71C1154.08 854.71 1172.31 866.45 1180.81 881.19L1217.87 864.82C1215.12 860.447 1212.09 856.4 1208.8 852.68Z\" fill=\"black\"/>\n<\/g>\n<defs>\n<clipPath id=\"clip0_109_16\">\n<rect width=\"1463.06\" height=\"1008.96\" fill=\"white\"/>\n<\/clipPath>\n<\/defs>\n<\/svg>";
+</script>
+<script id="ta-engine">
+/* =====================================================================
+   TA LED SIGN ENGINE
+   ---------------------------------------------------------------------
+   Self-contained WebGL2 renderer. The Lab UI and the live-site embed
+   both run this exact code, so anything you add here works in both.
+
+   PIPELINE (one frame):
+     1. SIGN pass     logo -> grid of bulbs (decay, flicker, colour, motion)
+     2. MOSH pass     codec crunch (JPEG blocks, chroma bleed) + datamosh
+                      feedback against the previous frame
+     3. GLOW passes   two blur levels for bulb bloom
+     4. FINAL pass    tear, pixelate, RGB split, scanlines, posterize,
+                      dither, grain -> transparent canvas
+
+   HOW TO ADD A NEW CONTROL
+     a) Add an entry to SCHEMA below (key, group, type, min/max, def).
+     b) Use it in any shader as  `uniform float u_<key>;`
+        (colours become `uniform vec3 u_<key>;`, selects become the
+        option index as a float, toggles become 0.0 / 1.0).
+     That's it — the Lab builds the slider and binds the uniform for you.
+
+   HOW TO ADD A NEW MOTION / BULB SHAPE / MAZE STYLE
+     Add the option name to the select's `options` in SCHEMA, then add a
+     matching `else if (m == N)` branch in the SIGN shader (search for
+     "MOTION MODES" or "BULB SHAPES").
+   ===================================================================== */
+const TALedEngine = (function () {
+  'use strict';
+
+  // ------------------------------------------------------------------
+  // 1. PARAM SCHEMA  — every tweakable value lives here
+  //    keep:true  = not overwritten when a style preset is applied
+  // ------------------------------------------------------------------
+  const SCHEMA = [
+    // LOGO
+    { key: 'layout', group: 'Logo', label: 'Layout', type: 'select', def: 'TRAVEL + AGENCY', keep: true,
+      options: ['Full lockup', 'TRAVEL', 'TRAVEL + AGENCY', 'AGENCY', 'Tagline', 'Custom upload'] },
+    { key: 'padding', group: 'Logo', label: 'Padding', type: 'range', min: 0, max: 0.4, step: 0.01, def: 0.06, keep: true },
+    { key: 'letterFill', group: 'Logo', label: 'Letter fill', type: 'select', def: 'As drawn', options: ['As drawn', 'Solid letters'],
+      hint: 'Solid fills the hollow TRAVEL letters so they light up as solid shapes (like HOTEL)' },
+    { key: 'threshold', group: 'Logo', label: 'Fill threshold', type: 'range', min: 0.02, max: 0.95, step: 0.01, def: 0.3,
+      hint: 'Lower = more bulbs light up along thin strokes' },
+    { key: 'weight', group: 'Logo', label: 'Stroke weight', type: 'range', min: -1, max: 3, step: 0.05, def: 0.4,
+      hint: 'Samples the logo blurrier so thin lines get fatter' },
+
+    // GRID
+    { key: 'renderStyle', group: 'Grid', label: 'Render as', type: 'select', def: 'LED bulbs', options: ['LED bulbs', 'Neon tubes'],
+      hint: 'Neon tubes redraws the logo as nested glowing outlines (settings in the Neon panel)' },
+    { key: 'cols', group: 'Grid', label: 'Bulbs across', type: 'range', min: 24, max: 420, step: 1, def: 150 },
+    { key: 'bulbShape', group: 'Grid', label: 'Bulb shape', type: 'select', def: 'Round',
+      options: ['Round', 'Square', 'Diamond', 'RGB triad', 'Cross', 'Dash'] },
+    { key: 'bulbSize', group: 'Grid', label: 'Bulb size', type: 'range', min: 0.15, max: 1.3, step: 0.01, def: 0.74 },
+    { key: 'bulbSoft', group: 'Grid', label: 'Bulb softness', type: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { key: 'core', group: 'Grid', label: 'Hot core', type: 'range', min: 0, max: 2, step: 0.01, def: 0.7 },
+    { key: 'halo', group: 'Grid', label: 'Bulb halo', type: 'range', min: 0, max: 1.5, step: 0.01, def: 0,
+      hint: 'Soft coloured light around each bulb, past its edge' },
+    { key: 'coreWhite', group: 'Grid', label: 'Core blowout', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Pushes bulb centres toward white, like an overexposed camera' },
+    { key: 'jitter', group: 'Grid', label: 'Misalignment', type: 'range', min: 0, max: 0.8, step: 0.01, def: 0.12 },
+    { key: 'ghost', group: 'Grid', label: 'Dead-bulb ghosts', type: 'range', min: 0, max: 0.4, step: 0.005, def: 0,
+      hint: 'Faint unlit bulbs (shows on the transparent background too)' },
+    { key: 'ghostTint', group: 'Grid', label: 'Ghost tint', type: 'range', min: 0, max: 1, step: 0.01, def: 1,
+      hint: '0 = neutral grey dead bulbs, 1 = tinted by the colour wave' },
+
+    // COLOUR
+    { key: 'c0', group: 'Colour', label: 'Colour 1', type: 'color', def: '#ff3a2e' },
+    { key: 'c1', group: 'Colour', label: 'Colour 2', type: 'color', def: '#ff8fb8' },
+    { key: 'c2', group: 'Colour', label: 'Colour 3', type: 'color', def: '#3d5bff' },
+    { key: 'c3', group: 'Colour', label: 'Colour 4', type: 'color', def: '#f2eeff' },
+    { key: 'scramble', group: 'Colour', label: 'Colour scramble', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Blocks of bulbs flip to random acid colours, like corrupted video memory' },
+    { key: 'scrambleBlock', group: 'Colour', label: 'Scramble block', type: 'range', min: 1, max: 16, step: 1, def: 4 },
+    { key: 'colourCount', group: 'Colour', label: 'Colours used', type: 'range', min: 1, max: 4, step: 1, def: 3 },
+    { key: 'colourHard', group: 'Colour', label: 'Hard edges', type: 'range', min: 0, max: 1, step: 0.01, def: 0.92 },
+    { key: 'colourScale', group: 'Colour', label: 'Wave scale', type: 'range', min: 0, max: 4, step: 0.01, def: 0.9 },
+    { key: 'colourNoise', group: 'Colour', label: 'Patchiness', type: 'range', min: 0, max: 3, step: 0.01, def: 1.1 },
+    { key: 'sprinkle', group: 'Colour', label: 'White bulbs', type: 'range', min: 0, max: 0.5, step: 0.005, def: 0.05 },
+    { key: 'brightness', group: 'Colour', label: 'Brightness', type: 'range', min: 0.1, max: 3, step: 0.01, def: 1.25 },
+    { key: 'variance', group: 'Colour', label: 'Bulb variance', type: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+
+    // BANDS — per-colour behaviour (colour 1-4 match the swatches above)
+    { key: 'w0', group: 'Bands', label: 'Colour 1 width', type: 'range', min: 0.1, max: 4, step: 0.05, def: 1 },
+    { key: 'w1', group: 'Bands', label: 'Colour 2 width', type: 'range', min: 0.1, max: 4, step: 0.05, def: 1 },
+    { key: 'w2', group: 'Bands', label: 'Colour 3 width', type: 'range', min: 0.1, max: 4, step: 0.05, def: 1 },
+    { key: 'w3', group: 'Bands', label: 'Colour 4 width', type: 'range', min: 0.1, max: 4, step: 0.05, def: 1 },
+    { key: 'd0', group: 'Bands', label: 'Colour 1 density', type: 'range', min: 0, max: 1, step: 0.01, def: 1 },
+    { key: 'd1', group: 'Bands', label: 'Colour 2 density', type: 'range', min: 0, max: 1, step: 0.01, def: 1 },
+    { key: 'd2', group: 'Bands', label: 'Colour 3 density', type: 'range', min: 0, max: 1, step: 0.01, def: 1 },
+    { key: 'd3', group: 'Bands', label: 'Colour 4 density', type: 'range', min: 0, max: 1, step: 0.01, def: 1 },
+    { key: 'z0', group: 'Bands', label: 'Colour 1 maze', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'z1', group: 'Bands', label: 'Colour 2 maze', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'z2', group: 'Bands', label: 'Colour 3 maze', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'z3', group: 'Bands', label: 'Colour 4 maze', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 't0', group: 'Bands', label: 'Colour 1 trace', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Only bulbs on maze paths stay lit, so the colour reads as glowing circuit lines (the pink in HOTEL)' },
+    { key: 't1', group: 'Bands', label: 'Colour 2 trace', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 't2', group: 'Bands', label: 'Colour 3 trace', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 't3', group: 'Bands', label: 'Colour 4 trace', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'traceScale', group: 'Bands', label: 'Trace cell', type: 'range', min: 2, max: 6, step: 1, def: 2 },
+    { key: 'traceLink', group: 'Bands', label: 'Trace linking', type: 'range', min: 0, max: 1, step: 0.01, def: 0.6,
+      hint: 'How much neighbouring trace bulbs merge into continuous lines' },
+    { key: 'wash', group: 'Bands', label: 'Colour wash', type: 'range', min: 0, max: 2, step: 0.01, def: 0,
+      hint: 'Deep coloured glow filling the letter behind the bulbs (navy behind blue, maroon behind red). White gets none' },
+    { key: 'dissolve', group: 'Bands', label: 'Edge dissolve', type: 'range', min: 0, max: 2, step: 0.01, def: 0,
+      hint: 'Breaks the edges between colour bands into maze-shaped patches' },
+
+    // DECAY
+    { key: 'deadRandom', group: 'Decay', label: 'Random dead', type: 'range', min: 0, max: 0.9, step: 0.005, def: 0.1 },
+    { key: 'maze', group: 'Decay', label: 'Maze cracks', type: 'range', min: 0, max: 1, step: 0.01, def: 0.5,
+      hint: 'Lines of dead bulbs, like the HOTEL reference' },
+    { key: 'mazeStyle', group: 'Decay', label: 'Maze style', type: 'select', def: 'Right-angle', options: ['Right-angle', 'Diagonal'] },
+    { key: 'mazeScale', group: 'Decay', label: 'Maze cell', type: 'range', min: 2, max: 8, step: 1, def: 3 },
+    { key: 'clusters', group: 'Decay', label: 'Dead patches', type: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { key: 'clusterScale', group: 'Decay', label: 'Patch size', type: 'range', min: 1, max: 40, step: 0.5, def: 7 },
+    { key: 'segmentFail', group: 'Decay', label: 'Segment dropouts', type: 'range', min: 0, max: 1, step: 0.01, def: 0.12,
+      hint: 'Runs of bulbs blink out together, like a failing driver board' },
+    { key: 'drift', group: 'Decay', label: 'Damage re-rolls / loop', type: 'range', min: 0, max: 8, step: 1, def: 0 },
+
+    // MOTION
+    { key: 'deadShow', group: 'Decay', label: 'Dead bulbs visible', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Dead bulbs inside the letters show as a dark colour instead of vanishing — reads on white and on black' },
+    { key: 'deadColor', group: 'Decay', label: 'Dead bulb colour', type: 'color', def: '#6b0f12' },
+    { key: 'edge', group: 'Outline', label: 'Outline width (bulbs)', type: 'range', min: 0, max: 6, step: 0.1, def: 0,
+      hint: 'Bulbs along the letter edge take the outline colour' },
+    { key: 'edgeColor', group: 'Outline', label: 'Outline colour', type: 'color', def: '#ffb0b8' },
+    { key: 'edgeKeep', group: 'Outline', label: 'Outline survives decay', type: 'range', min: 0, max: 1, step: 0.01, def: 0.75 },
+    { key: 'edgeOut', group: 'Outline', label: 'Outline grows outward (bulbs)', type: 'range', min: 0, max: 4, step: 0.1, def: 0,
+      hint: 'Lights bulbs just outside the letters in the outline colour, so the outline wraps the shape' },
+    { key: 'edgeRough', group: 'Outline', label: 'Outline raggedness', type: 'range', min: 0, max: 3, step: 0.05, def: 0,
+      hint: 'Uneven outline thickness with stray bulbs — the crumbling edge' },
+    { key: 'weave', group: 'Grid', label: 'Checker weave', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Dims every other bulb inside the letters, like a dithered LED fill' },
+    { key: 'edgeFade', group: 'Outline', label: 'Outline fade', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Blends the outline colour into the fill and fades it outward instead of a hard line' },
+    { key: 'voids', group: 'Decay', label: 'Blank patches', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Fully dark holes that eat through fill and outline (the SUNBORN dead areas)' },
+    { key: 'voidScale', group: 'Decay', label: 'Blank patch size', type: 'range', min: 1, max: 24, step: 0.1, def: 4 },
+    { key: 'voidGrain', group: 'Decay', label: 'Blank patch grain', type: 'range', min: 0, max: 1, step: 0.01, def: 0.5,
+      hint: 'Breaks the hole edges up bulb by bulb, with strays and survivors, so they read as dead bulbs not a mask' },
+    { key: 'voidShift', group: 'Decay', label: 'Blank patch movement', type: 'range', min: 0, max: 3, step: 0.01, def: 0.5,
+      hint: 'How far the holes wander through the loop (loops cleanly)' },
+    { key: 'tagKeep', group: 'Tagline', label: 'Tagline protect', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'How much of the decay and flicker the top line is spared (Full lockup)' },
+    { key: 'tagZone', group: 'Tagline', label: 'Tagline zone height', type: 'range', min: 0, max: 0.5, step: 0.005, def: 0.175,
+      hint: 'Share of the logo height, from the top, that counts as the tagline' },
+    { key: 'motion', group: 'Motion', label: 'Motion', type: 'select', def: 'Colour sweep',
+      options: ['Colour sweep', 'Scan wipe', 'Pulse rings', 'Marquee chase', 'Glitch blocks', 'Hold', 'Searchlight'],
+      hint: 'Searchlight: a bright diagonal beam sweeps across; everything else drops to dim grey dots' },
+    { key: 'loop', group: 'Motion', label: 'Loop length (s)', type: 'range', min: 0.5, max: 12, step: 0.05, def: 4 },
+    { key: 'speed', group: 'Motion', label: 'Cycles / loop', type: 'range', min: 0, max: 6, step: 1, def: 1 },
+    { key: 'steps', group: 'Motion', label: 'Wipe steps / loop', type: 'range', min: 0, max: 32, step: 1, def: 0,
+      hint: '0 = smooth. Low numbers make the colour wipe jump letter by letter' },
+    { key: 'flicker', group: 'Motion', label: 'Bulb flicker', type: 'range', min: 0, max: 1, step: 0.01, def: 0.18 },
+    { key: 'flickerRate', group: 'Motion', label: 'Flicker rate', type: 'range', min: 1, max: 30, step: 0.5, def: 12 },
+    { key: 'globalFlicker', group: 'Motion', label: 'Power dips', type: 'range', min: 0, max: 1, step: 0.01, def: 0.12 },
+    { key: 'intro', group: 'Motion', label: 'Flicker-on intro', type: 'bool', def: true },
+    { key: 'introLength', group: 'Motion', label: 'Intro length (s)', type: 'range', min: 0.5, max: 8, step: 0.5, def: 2.5 },
+
+    // CRUNCH
+    { key: 'pixelate', group: 'Crunch', label: 'Pixelate', type: 'range', min: 0, max: 48, step: 1, def: 0 },
+    { key: 'jpeg', group: 'Crunch', label: 'Block compression', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'blockSize', group: 'Crunch', label: 'Block size', type: 'range', min: 4, max: 48, step: 2, def: 12 },
+    { key: 'chroma', group: 'Crunch', label: 'Chroma bleed', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'posterize', group: 'Crunch', label: 'Posterize levels', type: 'range', min: 0, max: 16, step: 1, def: 0,
+      hint: '0 = off. Low numbers = harsh banding' },
+    { key: 'dither', group: 'Crunch', label: 'Dither', type: 'range', min: 0, max: 1.5, step: 0.01, def: 0 },
+    { key: 'ditherStyle', group: 'Crunch', label: 'Dither style', type: 'select', def: 'Bayer', options: ['Bayer', 'Noise', 'Halftone'],
+      hint: 'Noise boils every frame like a photocopy; Halftone clusters into dots' },
+    { key: 'streak', group: 'Crunch', label: 'Streak smear', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Horizontal bands get stretched sideways, like a codec dragging pixels' },
+    { key: 'streakLen', group: 'Crunch', label: 'Streak length', type: 'range', min: 8, max: 400, step: 2, def: 120 },
+    { key: 'screen', group: 'Crunch', label: 'Halftone screen', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'screenSize', group: 'Crunch', label: 'Screen dot size', type: 'range', min: 2, max: 16, step: 0.5, def: 4 },
+    { key: 'speckle', group: 'Crunch', label: 'Colour speckle', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Stray single pixels of random colour, like a noisy sensor' },
+    { key: 'rgbSplit', group: 'Crunch', label: 'RGB split', type: 'range', min: 0, max: 30, step: 0.5, def: 0 },
+    { key: 'tear', group: 'Crunch', label: 'Scan tear', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'scanlines', group: 'Crunch', label: 'Scanlines', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'grain', group: 'Crunch', label: 'Grain', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+
+    // DATAMOSH
+    { key: 'moshStyle', group: 'Datamosh', label: 'Mosh style', type: 'select', def: 'Blocks', options: ['Blocks', 'Flow'],
+      hint: 'Blocks = macroblocks drag; Flow = pixels melt along swirling currents' },
+    { key: 'mosh', group: 'Datamosh', label: 'Mosh amount', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Share of macroblocks that skip their refresh and drag the last frame' },
+    { key: 'moshDecay', group: 'Datamosh', label: 'Smear hold', type: 'range', min: 0, max: 1, step: 0.01, def: 0.9 },
+    { key: 'moshMotion', group: 'Datamosh', label: 'Smear motion', type: 'range', min: 0, max: 30, step: 0.5, def: 5 },
+    { key: 'moshBlock', group: 'Datamosh', label: 'Macroblock', type: 'range', min: 4, max: 96, step: 2, def: 16 },
+    { key: 'moshKeys', group: 'Datamosh', label: 'Clean frames / loop', type: 'range', min: 1, max: 8, step: 1, def: 1,
+      hint: 'Keyframes that wipe the smear clean (keeps the loop seamless)' },
+
+    // NEON — used when Grid > Render as = Neon tubes
+    { key: 'tubes', group: 'Neon', label: 'Tubes', type: 'range', min: 1, max: 10, step: 1, def: 5 },
+    { key: 'tubeGap', group: 'Neon', label: 'Tube spacing', type: 'range', min: 3, max: 60, step: 0.5, def: 11 },
+    { key: 'tubeWidth', group: 'Neon', label: 'Tube thickness', type: 'range', min: 0.5, max: 20, step: 0.1, def: 3 },
+    { key: 'tubeSide', group: 'Neon', label: 'Tubes run', type: 'select', def: 'Outside', options: ['Outside', 'Inside', 'Both'] },
+
+    // FIELD — light up the whole board around the logo (inverted sign)
+    { key: 'field', group: 'Field', label: 'Lit field', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Fills the board around the logo with lit bulbs (the PEACE look)' },
+    { key: 'fieldColor', group: 'Field', label: 'Field colour', type: 'color', def: '#1f44ff' },
+    { key: 'plate', group: 'Field', label: 'Dark plate', type: 'range', min: 0, max: 16, step: 0.5, def: 2,
+      hint: 'Width of the unlit margin around the letters, in bulbs' },
+    { key: 'moduleVar', group: 'Field', label: 'Module patchiness', type: 'range', min: 0, max: 1, step: 0.01, def: 0.3,
+      hint: 'Brightness varies by LED module, like a cheap video wall' },
+
+    // TUNNEL — zooming echoes of the whole sign
+    { key: 'echo', group: 'Tunnel', label: 'Echo', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'echoCount', group: 'Tunnel', label: 'Echo copies', type: 'range', min: 1, max: 12, step: 1, def: 6 },
+    { key: 'echoScale', group: 'Tunnel', label: 'Echo spacing', type: 'range', min: 0.4, max: 0.97, step: 0.01, def: 0.72 },
+    { key: 'echoCycles', group: 'Tunnel', label: 'Zoom cycles / loop', type: 'range', min: 0, max: 6, step: 1, def: 1 },
+    { key: 'mirror', group: 'Tunnel', label: 'Mirror', type: 'select', def: 'Off', options: ['Off', 'Left to right', 'Four-way'] },
+
+    // MAP — recolour everything by brightness (photocopy / duotone)
+    { key: 'mapAmount', group: 'Map', label: 'Gradient map', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Recolours by brightness through the 4 tones below (dark → light)' },
+    { key: 'm0', group: 'Map', label: 'Tone 1 (dark)', type: 'color', def: '#0a0606' },
+    { key: 'm1', group: 'Map', label: 'Tone 2', type: 'color', def: '#5a1a10' },
+    { key: 'm2', group: 'Map', label: 'Tone 3', type: 'color', def: '#d8231c' },
+    { key: 'm3', group: 'Map', label: 'Tone 4 (light)', type: 'color', def: '#ff6a1a' },
+    { key: 'mapLevels', group: 'Map', label: 'Hard tones', type: 'range', min: 0, max: 8, step: 1, def: 0,
+      hint: '0 = smooth. 2-8 = that many flat tones, dithered with the Crunch dither' },
+    { key: 'mapContrast', group: 'Map', label: 'Contrast', type: 'range', min: 0.3, max: 4, step: 0.05, def: 1 },
+
+    // SIGN — backing panel + border lights
+    { key: 'panel', group: 'Sign', label: 'Backing panel', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Dark sign board behind the bulbs (0 = floating bulbs on transparent)' },
+    { key: 'panelColor', group: 'Sign', label: 'Panel colour', type: 'color', def: '#17171c' },
+    { key: 'panelGrid', group: 'Sign', label: 'Panel grid', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Faint LED housing grid and module seams on the panel' },
+    { key: 'panelRound', group: 'Sign', label: 'Panel corners', type: 'range', min: 0, max: 0.25, step: 0.005, def: 0.03 },
+    { key: 'border', group: 'Sign', label: 'Border lights', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Little clusters of bulbs running round the edge, like the HOTEL sign' },
+    { key: 'borderInset', group: 'Sign', label: 'Border inset', type: 'range', min: 0, max: 8, step: 1, def: 1 },
+    { key: 'borderChase', group: 'Sign', label: 'Border colour cycles', type: 'range', min: 0, max: 6, step: 1, def: 1 },
+
+    // CAMERA — the 'filmed on a phone' layer
+    { key: 'choppy', group: 'Camera', label: 'Choppy fps', type: 'range', min: 0, max: 30, step: 0.5, def: 0,
+      hint: 'Holds frames like a low-fps GIF (0 = off). The reference runs at 12.5' },
+    { key: 'driftY', group: 'Camera', label: 'Drift down (px)', type: 'range', min: -80, max: 80, step: 1, def: 0 },
+    { key: 'driftX', group: 'Camera', label: 'Drift right (px)', type: 'range', min: -80, max: 80, step: 1, def: 0 },
+    { key: 'driftStyle', group: 'Camera', label: 'Drift style', type: 'select', def: 'Snap back', options: ['Snap back', 'Smooth'],
+      hint: 'Snap back = slides then jumps at the loop point (like the GIF). Smooth = eases there and back' },
+    { key: 'focus', group: 'Camera', label: 'Soft focus', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Blurs the bulbs together like a phone camera filming a sign' },
+    { key: 'shake', group: 'Camera', label: 'Handheld shake', type: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { key: 'saturation', group: 'Camera', label: 'Saturation', type: 'range', min: 0, max: 1.6, step: 0.01, def: 1 },
+
+    // GLOW
+    { key: 'glow', group: 'Glow', label: 'Glow', type: 'range', min: 0, max: 3, step: 0.01, def: 0.7 },
+    { key: 'glowRadius', group: 'Glow', label: 'Glow radius', type: 'range', min: 0.2, max: 4, step: 0.05, def: 1.2 },
+
+    // OUTPUT
+    { key: 'width', group: 'Output', label: 'Export width (px)', type: 'range', min: 480, max: 3840, step: 16, def: 1920, keep: true },
+    { key: 'fps', group: 'Output', label: 'Frame rate', type: 'select', def: '30', options: ['24', '30', '60'], keep: true },
+    { key: 'key', group: 'Cut-out', label: 'Bad cut-out', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Replaces clean transparency with a crude key off the dark background, leaving a dirty matte around the sign. Turn Solid background off to export it transparent' },
+    { key: 'keyColor', group: 'Cut-out', label: 'Leftover colour', type: 'color', def: '#000000' },
+    { key: 'keyFringe', group: 'Cut-out', label: 'Fringe width', type: 'range', min: 0, max: 1, step: 0.01, def: 0.55,
+      hint: 'How much dark edge is left hugging the bulbs' },
+    { key: 'keyJag', group: 'Cut-out', label: 'Fringe chunkiness (px)', type: 'range', min: 1, max: 16, step: 0.5, def: 2 },
+    { key: 'keyCrawl', group: 'Cut-out', label: 'Fringe crawl', type: 'range', min: 0, max: 1, step: 0.01, def: 0.4,
+      hint: 'How much the cut edge boils from frame to frame' },
+    { key: 'keyBlocks', group: 'Cut-out', label: 'Stuck blocks', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'Square chunks of background left clinging near the letters' },
+    { key: 'keyBlockSize', group: 'Cut-out', label: 'Stuck block size (px)', type: 'range', min: 6, max: 64, step: 1, def: 28 },
+    { key: 'keyShadow', group: 'Cut-out', label: 'Soft backing', type: 'range', min: 0, max: 1, step: 0.01, def: 0,
+      hint: 'A soft dark shadow behind the sign so it lifts off a light page' },
+    { key: 'keyShadowSize', group: 'Cut-out', label: 'Soft backing size (px)', type: 'range', min: 4, max: 80, step: 1, def: 26 },
+    { key: 'bgOn', group: 'Output', label: 'Solid background', type: 'bool', def: false, keep: true,
+      hint: 'Off = transparent. On = bakes the colour below into the video' },
+    { key: 'bg', group: 'Output', label: 'Background colour', type: 'color', def: '#0b0b0d', keep: true },
+    { key: 'seed', group: 'Output', label: 'Random seed', type: 'range', min: 0, max: 999, step: 1, def: 7 },
+  ];
+
+  const LOGO_VIEWBOXES = {
+    'Full lockup': [0, 0, 1464, 1009],
+    'TRAVEL': [0, 188, 1464, 602],
+    'TRAVEL + AGENCY': [0, 188, 1464, 822],
+    'AGENCY': [0, 816, 1464, 194],
+    'Tagline': [0, 0, 1464, 162],
+  };
+
+  function defaults() {
+    const o = {};
+    SCHEMA.forEach(s => (o[s.key] = s.def));
+    return o;
+  }
+
+  // ------------------------------------------------------------------
+  // 2. SHADERS
+  // ------------------------------------------------------------------
+  const VERT = `#version 300 es
+  in vec2 aPos; out vec2 vUv;
+  void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.0,1.0); }`;
+
+  const HEAD = `#version 300 es
+  precision highp float;
+  in vec2 vUv; out vec4 outColor;
+  uniform vec2 uRes;      // render size in px
+  uniform float uScale;   // uRes.x / 1920  (px params are authored at 1920 wide)
+  uniform float uPhase;   // 0..1 position in the loop
+  uniform float uTick;    // integer flicker step inside the loop
+  uniform float uTicks;   // flicker steps per loop
+  uniform float uEpoch;   // damage re-roll index
+  uniform float uIntro;   // 0..1 during intro, 1 after
+  uniform float uTime;    // absolute seconds (intro only — not loop-safe)
+  uniform float uFrame;   // frame index inside the loop
+  uniform float uSeed;
+  float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+  float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
+  vec2 hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
+  float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+    float a=hash12(i), b=hash12(i+vec2(1,0)), c=hash12(i+vec2(0,1)), d=hash12(i+vec2(1,1));
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+  float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*vnoise(p); p=p*2.03+17.1; a*=.5; } return v; }
+  vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.); return c.z*mix(vec3(1.), clamp(p-1.,0.,1.), c.y); }
+  `;
+
+  // ---- SIGN: logo -> bulbs ------------------------------------------
+  const SIGN = HEAD + `
+  uniform sampler2D uLogo; uniform vec4 uLogoRect; uniform float uLogoLod;
+  uniform float u_halo;
+  uniform float u_cols, u_threshold, u_weight, u_bulbSize, u_bulbSoft, u_bulbShape, u_core, u_coreWhite, u_jitter, u_ghost, u_ghostTint;
+  uniform vec3 u_c0, u_c1, u_c2, u_c3;
+  uniform float u_colourCount, u_colourHard, u_colourScale, u_colourNoise, u_sprinkle, u_brightness, u_variance;
+  uniform float u_w0, u_w1, u_w2, u_w3, u_d0, u_d1, u_d2, u_d3, u_z0, u_z1, u_z2, u_z3, u_dissolve;
+  uniform float u_t0, u_t1, u_t2, u_t3, u_traceScale, u_traceLink, u_wash;
+  uniform float u_deadRandom, u_maze, u_mazeStyle, u_mazeScale, u_clusters, u_clusterScale, u_segmentFail;
+  uniform float u_motion, u_speed, u_steps, u_flicker, u_globalFlicker;
+  uniform float u_border, u_borderInset, u_borderChase;
+  uniform sampler2D uSdf; uniform float uSdfScale;
+  uniform float u_renderStyle, u_tubes, u_tubeGap, u_tubeWidth, u_tubeSide, u_halo2;
+  uniform float u_field, u_plate, u_moduleVar, u_scramble, u_scrambleBlock; uniform vec3 u_fieldColor; uniform float u_voidGrain, u_edgeFade, u_voids, u_voidScale, u_voidShift, u_edgeOut, u_edgeRough, u_weave, u_edge, u_edgeKeep, u_deadShow, u_tagZone, u_tagKeep; uniform vec3 u_edgeColor, u_deadColor;
+
+  vec3 getC(int i){ if(i==0) return u_c0; if(i==1) return u_c1; if(i==2) return u_c2; return u_c3; }
+  float getW(int i){ return max(0.01, i==0?u_w0: i==1?u_w1: i==2?u_w2: u_w3); }
+  float getD(int i){ return i==0?u_d0: i==1?u_d1: i==2?u_d2: u_d3; }
+  float getZ(int i){ return i==0?u_z0: i==1?u_z1: i==2?u_z2: u_z3; }
+  float getT(int i){ return i==0?u_t0: i==1?u_t1: i==2?u_t2: u_t3; }
+
+  // COLOUR BANDS: v wraps 0..1 across the band set; returns colour, writes dominant band index
+  vec3 palette(float v, out int idx){
+    int n = int(clamp(u_colourCount,1.0,4.0)+0.5);
+    float tot = 0.0; for(int i=0;i<4;i++){ if(i<n) tot += getW(i); }
+    float x = fract(v)*tot, acc = 0.0, st = 0.0, wk = getW(0); int k = 0;
+    for(int i=0;i<4;i++){ if(i>=n) break; float w=getW(i); if(x < acc+w || i==n-1){ k=i; st=acc; wk=w; break; } acc+=w; }
+    idx = k;
+    vec3 col = getC(k);
+    float hw = max(1.0-u_colourHard, 0.002)*0.5;
+    float dEnd = st+wk-x, dSt = x-st;
+    int nx = (k+1)%n, pv = (k+n-1)%n;
+    if(dEnd < hw) col = mix(col, getC(nx), 0.5-0.5*dEnd/hw);
+    else if(dSt < hw) col = mix(col, getC(pv), 0.5-0.5*dSt/hw);
+    return col;
+  }
+
+  float mazeWall(vec2 cell, float ms, float salt, out vec2 tile, float style){
+    tile = floor(cell/ms); vec2 lt = mod(cell, ms);
+    float th = hash13(vec3(tile, salt));
+    if(style < 0.5) return th<0.5 ? step(lt.x,0.5) : step(lt.y,0.5);
+    return th<0.5 ? step(abs(lt.x-lt.y),0.5) : step(abs(lt.x-(ms-1.0-lt.y)),0.5);
+  }
+
+  // signed distance to the logo edge in output px (+ outside, - inside)
+  float sdAt(vec2 uv){
+    vec2 luv = (uv-uLogoRect.xy)/uLogoRect.zw;
+    vec2 cl = clamp(luv, 0.0, 1.0);
+    float d = texture(uSdf, cl).r*uSdfScale;
+    return d + length((luv-cl)*uLogoRect.zw*uRes);
+  }
+
+  // ---- NEON TUBES: nested glowing outlines from the distance field
+  vec4 neon(vec2 frag){
+    vec2 uv = frag/uRes;
+    float sd = sdAt(uv);
+    float G = max(u_tubeGap,1.0)*uScale, Wt = max(u_tubeWidth,0.3)*uScale;
+    float N = max(floor(u_tubes+0.5),1.0);
+    int side = int(u_tubeSide+0.5);
+    float x = sd/G, k, ringD, ok;
+    if(side==0){ k = floor(max(x,0.0)+0.5); ringD = abs(x-k)*G; ok = step(-0.6, x); }
+    else if(side==1){ k = floor(max(-x,0.0)+0.5); ringD = abs(-x-k)*G; ok = step(-0.6, -x); }
+    else { k = floor(abs(x)+0.5); ringD = abs(abs(x)-k)*G; ok = 1.0; }
+    ok *= step(k, N-1.0);
+    float pq = u_steps > 0.5 ? floor(uPhase*u_steps+1e-4)/u_steps : uPhase;
+    int n = int(clamp(u_colourCount,1.0,4.0)+0.5);
+    float shift = floor(pq*u_speed*float(n)+1e-4);
+    vec3 col = getC(int(mod(k + shift, float(n))));
+    // segments: coarse tiles along the tubes flicker / die independently
+    vec2 seg = floor(frag/(G*4.0+2.0*uScale));
+    float ep = uEpoch;
+    float dead = step(hash13(vec3(seg, k+ep*13.0+uSeed+201.0)), u_deadRandom);
+    float cn = fbm(seg*G*4.0/max(u_clusterScale*uRes.x/u_cols,1.0) + vec2(ep*3.7, uSeed*0.37));
+    dead = max(dead, step(0.001,u_clusters)*step(mix(0.82,0.3,u_clusters), cn));
+    float off = step(hash13(vec3(seg, k*7.0+uTick+uSeed+202.0)), u_segmentFail*0.4);
+    off = max(off, step(hash13(vec3(seg*3.1, k+uTick*1.3+uSeed+203.0)), u_flicker*0.25));
+    float introOn = 1.0;
+    if(uIntro < 1.0){
+      float onAt = hash13(vec3(seg, k+uSeed+204.0))*0.82;
+      float stut = step(0.5, hash13(vec3(seg, floor(uTime*24.0)+k)));
+      introOn = uIntro > onAt+0.12 ? 1.0 : (uIntro > onAt ? stut : 0.0);
+    }
+    float on = (1.0-dead)*(1.0-off)*introOn*ok;
+    float b = u_brightness*(1.0-u_variance*0.6*hash13(vec3(seg, k+uSeed+205.0)));
+    float gf = hash12(vec2(uTick, uSeed+99.0));
+    b *= 1.0 - u_globalFlicker*step(0.62,gf)*gf;
+    float soft = clamp(u_bulbSoft,0.0,1.0);
+    float core = 1.0 - smoothstep(Wt*0.5*(1.0-soft*0.7), Wt*0.5+0.8, ringD);
+    float hot = (1.0 - smoothstep(0.0, Wt*0.3+0.5, ringD))*u_core*0.6;
+    float halo = exp(-ringD*ringD/(Wt*Wt*3.0+1.0))*(0.35+u_halo*0.6);
+    vec3 rgb = (col*(core+halo) + mix(col, vec3(1.0,0.97,0.95), u_coreWhite)*hot)*b*on;
+    float a = clamp((core + halo*0.8)*on, 0.0, 1.0);
+    float gh = u_ghost*core*ok*(1.0-on);
+    rgb += mix(vec3(0.17,0.17,0.19), col*0.35+0.1, u_ghostTint)*gh; a += gh;
+    return vec4(rgb, clamp(a,0.0,1.0));
+  }
+
+  void main(){
+    vec2 frag = vUv*uRes;
+    if(u_renderStyle > 0.5){ outColor = neon(frag); return; }
+    float cellPx = uRes.x/u_cols;
+    vec2 gridN = uRes/cellPx;
+    vec2 g = frag/cellPx;
+    vec2 cell = floor(g);
+    vec2 jit = (hash22(cell+uSeed*7.0)-0.5)*u_jitter;
+    vec2 local = fract(g)-0.5-jit*0.5;
+    float ep = uEpoch;
+    float pq = u_steps > 0.5 ? floor(uPhase*u_steps+1e-4)/u_steps : uPhase;   // stepped phase for the wipe
+    float ph = pq*u_speed;
+
+    // --- is this bulb part of the logo?
+    vec2 cuv = (cell+0.5)/gridN;
+    vec2 luv = (cuv-uLogoRect.xy)/uLogoRect.zw;
+    float inside = step(0.0,luv.x)*step(luv.x,1.0)*step(0.0,luv.y)*step(luv.y,1.0);
+    float cov = textureLod(uLogo, luv, max(uLogoLod+u_weight,0.0)).a*inside;
+    float lit = step(u_threshold, cov);
+
+    // --- BORDER LIGHTS: clusters of bulbs round the edge
+    float isBorder = 0.0, borderV = 0.0;
+    if(u_border > 0.001){
+      float NX = floor(gridN.x), NY = floor(gridN.y);
+      float dl = cell.x, dr = NX-1.0-cell.x, db = cell.y, dt = NY-1.0-cell.y;
+      float dm = min(min(dl,dr),min(db,dt));
+      float ins = floor(u_borderInset+0.5);
+      if(dm >= ins && dm <= ins+1.0 && cell.x < NX && cell.y < NY){
+        float r = dm-ins, s;
+        if(dm==db) s = cell.x; else if(dm==dr) s = NX+cell.y; else if(dm==dt) s = NX+NY+(NX-1.0-cell.x); else s = 2.0*NX+NY+(NY-1.0-cell.y);
+        float k = floor(s/5.0), j = mod(s,5.0);
+        if(j < 3.0){
+          float shp = floor(hash12(vec2(k, uSeed+41.0))*6.0);
+          vec2 pat = shp<1.0?vec2(3.0,6.0): shp<2.0?vec2(6.0,3.0): shp<3.0?vec2(4.0,7.0): shp<4.0?vec2(1.0,7.0): shp<5.0?vec2(7.0,2.0): vec2(5.0,2.0);
+          float bits = r<0.5 ? pat.x : pat.y;
+          float bit = mod(floor(bits/exp2(2.0-j)), 2.0);
+          float on = step(hash13(vec3(k, ep, uSeed+43.0)), u_border);
+          isBorder = 1.0; lit = max(lit, bit*on);
+          borderV = hash12(vec2(k, uSeed+44.0))*1.7 + pq*u_borderChase;
+        }
+      }
+    }
+
+    // --- FIELD: the board around the logo lights up (with an unlit plate round the letters)
+    float isField = 0.0;
+    if(u_field > 0.001 && lit < 0.5 && isBorder < 0.5){
+      float sdB = sdAt(cuv)/cellPx;
+      isField = step(u_plate, sdB)*step(hash13(vec3(cell, uSeed+5.0)), u_field);
+      lit = max(lit, isField);
+    }
+
+    // --- MOTION MODES (colour value v + brightness multiplier bm)
+    float beam = 1.0;
+    float rn = fbm(cell/9.0 + uSeed*1.3 + ep*2.1);
+    float ms = max(u_mazeScale,2.0);
+    float v = 0.0, bm = 1.0;
+    int m = int(u_motion+0.5);
+    vec2 nrm = cell/gridN.x;
+    if(m==0){            // Colour sweep
+      v = nrm.x*u_colourScale - ph + rn*u_colourNoise;
+    } else if(m==1){     // Scan wipe
+      float y = 1.0-cell.y/gridN.y;
+      float d = fract(y-ph);
+      bm = 0.35+0.65*exp(-(1.0-d)*7.0) + 0.6*exp(-d*40.0);
+      v = (y-ph)*u_colourScale*0.6 + rn*u_colourNoise;
+    } else if(m==2){     // Pulse rings
+      float r = length((cell-gridN*0.5)/gridN.x)*u_colourScale*2.0;
+      v = r - ph + rn*u_colourNoise;
+      bm = 0.55+0.45*cos(6.28318*(r-ph));
+    } else if(m==3){     // Marquee chase
+      float k = mod(cell.x+cell.y+uTick, 3.0);
+      bm = k<1.0 ? 1.15 : 0.3;
+      v = nrm.x*u_colourScale*0.25 - ph + rn*u_colourNoise;
+    } else if(m==4){     // Glitch blocks
+      float bx = floor(cell.x/(4.0+12.0*u_colourScale)); float by = floor(cell.y/4.0);
+      v = hash13(vec3(bx, by, floor(uTick/3.0)+uSeed*2.0)) + rn*u_colourNoise*0.3;
+    } else if(m==6){     // Searchlight: diagonal beam, dim grey everywhere else
+      float axis = nrm.x*0.85 + (cell.y/gridN.x)*0.55;
+      float pos = fract(ph)*1.9 - 0.45;
+      float dd = (axis-pos)/max(u_colourScale*0.12, 0.01);
+      beam = exp(-dd*dd);
+      v = nrm.x*0.2 + rn*u_colourNoise;
+      bm = 0.5 + 1.3*beam;
+    } else {             // Hold
+      v = nrm.x*u_colourScale + rn*u_colourNoise;
+    }
+    // maze-shaped dissolve of band edges
+    v += (hash13(vec3(floor(cell/ms), ep+uSeed+61.0))-0.5)*u_dissolve*0.25;
+    if(isBorder > 0.5){ v = borderV; bm = 1.0; }
+    int band;
+    vec3 col = palette(v, band);
+    if(hash13(vec3(cell, ep+uSeed+31.0)) < u_sprinkle) col = vec3(1.0,0.97,0.93);
+    if(m==6) col = mix(vec3(dot(col, vec3(0.3,0.59,0.11))), col, beam);
+    vec2 sb = floor(cell/max(u_scrambleBlock,1.0));
+    if(u_scramble > 0.001 && hash13(vec3(sb, uSeed+124.0)) < u_scramble){
+      float hue = hash13(vec3(sb, floor(uTick/4.0)+ep+uSeed+125.0));
+      col = hsv2rgb(vec3(hue, 0.65+0.3*hash12(sb+uSeed), 1.0));
+    }
+    if(isField > 0.5) col = u_fieldColor*(1.0 - u_moduleVar*0.75*hash12(floor(cell/8.0)+uSeed*3.1));
+
+    // --- DECAY: permanent-ish damage
+    float dead = step(hash13(vec3(cell, ep*13.0+uSeed)), u_deadRandom);
+    vec2 tile;
+    float wall = mazeWall(cell, ms, ep*7.0+uSeed+3.0, tile, u_mazeStyle);
+    dead = max(dead, wall*step(hash13(vec3(tile, ep*5.0+uSeed+9.0)), u_maze));
+    float cn = fbm(cell/max(u_clusterScale,1.0) + vec2(ep*3.7, uSeed*0.37));
+    dead = max(dead, step(0.001,u_clusters)*step(mix(0.82,0.3,u_clusters), cn));
+    // per-colour texture
+    if(isField < 0.5){
+      dead = max(dead, step(getD(band), hash13(vec3(cell, ep*3.0+uSeed+71.0))-0.0001));
+      dead = max(dead, wall*step(hash13(vec3(tile, ep*5.0+uSeed+19.0)), getZ(band)));
+    }
+    if(m==6) dead = max(dead, step(0.62+0.38*beam, hash13(vec3(cell, uSeed+141.0))));
+    if(u_scramble > 0.001) dead = max(dead, step(hash13(vec3(sb, uTick+uSeed+126.0)), u_scramble*0.18));
+    // trace: only bulbs on maze paths stay lit
+    float tr = isField > 0.5 ? 0.0 : getT(band); vec2 ttile;
+    float path = mazeWall(cell, max(u_traceScale,2.0), ep*11.0+uSeed+87.0, ttile, 0.0);
+    dead = max(dead, (1.0-path)*step(hash13(vec3(cell, ep+uSeed+88.0)), tr));
+    if(isBorder > 0.5){ dead = 0.0; tr = 0.0; }
+
+    // --- OUTLINE + TAGLINE (R4)
+    float inTag = inside*step((1.0-luv.y), u_tagZone)*step(0.001, u_tagKeep);
+    float isEdge = 0.0, edgeB = 1.0;
+    if(u_edge + u_edgeOut > 0.001 && inTag < 0.5 && isField < 0.5 && isBorder < 0.5){
+      float sdC = sdAt(cuv)/cellPx;
+      float rough = (hash13(vec3(cell, ep*3.0+uSeed+305.0))-0.5)*2.0*u_edgeRough;
+      if(lit > 0.5){
+        float w = max(u_edge + rough, 0.0);
+        float pk = mix(step(-sdC, w), 1.0-smoothstep(0.0, max(w*1.6,0.001), -sdC), u_edgeFade)*step(0.001, w);
+        col = mix(col, u_edgeColor, pk); isEdge = step(0.5, pk);
+      } else if(inside > 0.5 && sdC < u_edgeOut + rough){
+        lit = 1.0; isEdge = 1.0; col = u_edgeColor;
+        edgeB = 1.0 - u_edgeFade*0.75*clamp(sdC/max(u_edgeOut,0.001), 0.0, 1.0);
+      }
+      if(isEdge > 0.5) dead *= step(u_edgeKeep, hash13(vec3(cell, ep*3.0+uSeed+301.0)));
+    }
+    float vd = 0.0;
+    if(u_voids > 0.001){
+      float va = 6.28318*uPhase;
+      float vn = fbm(cell/max(u_voidScale,1.0) + vec2(cos(va),sin(va))*u_voidShift + vec2(uSeed*0.71+40.0, 13.0));
+      vn += (hash13(vec3(cell, uSeed+311.0))-0.5)*u_voidGrain*0.3 + (hash13(vec3(cell, uTick+uSeed+312.0))-0.5)*u_flicker*0.25*u_voidGrain;
+      vd = step(mix(0.82,0.3,u_voids), vn)*(1.0 - inTag*u_tagKeep);
+    }
+    dead *= 1.0 - inTag*step(hash13(vec3(cell, uSeed+302.0)), u_tagKeep);
+
+    // --- FLICKER: changes every tick (loop-safe)
+    float off = step(hash13(vec3(cell+11.0, uTick+uSeed)), u_flicker*0.35);
+    float segX = floor((cell.x + floor(hash12(vec2(cell.y,uSeed))*6.0))/6.0);
+    off = max(off, step(hash13(vec3(segX, cell.y, uTick*1.7+uSeed+50.0)), u_segmentFail*0.22));
+    off *= 1.0 - inTag*u_tagKeep;
+
+    // --- INTRO: bulbs stutter on
+    float introOn = 1.0;
+    if(uIntro < 1.0){
+      float onAt = mix(hash13(vec3(cell, uSeed+77.0)), hash12(vec2(floor(cell.y/2.0)+floor(cell.x/9.0)*3.1, uSeed+5.0)), 0.55)*0.82;
+      float stut = step(0.5, hash13(vec3(cell, floor(uTime*24.0)+uSeed)));
+      float on = uIntro > onAt+0.12 ? 1.0 : (uIntro > onAt ? stut : 0.0);
+      float gs = step(0.3, hash12(vec2(floor(uTime*16.0), uSeed+3.0)));
+      on *= mix(gs, 1.0, smoothstep(0.35,0.8,uIntro));
+      off = max(off, 1.0-on);
+      introOn = on;
+    }
+
+    float b = u_brightness*(1.0-u_variance*hash13(vec3(cell, uSeed+21.0)))*bm;
+    float gf = hash12(vec2(uTick, uSeed+99.0));
+    b *= 1.0 - u_globalFlicker*step(0.62,gf)*gf;
+    b *= (1.0 - u_weave*mod(cell.x+cell.y,2.0)*(1.0-isEdge)*(1.0-inTag))*edgeB;
+
+    // --- BULB SHAPES
+    int sh = int(u_bulbShape+0.5);
+    float r = u_bulbSize*0.5; float soft = max(u_bulbSoft,0.002);
+    float d;
+    if(sh==1) d = max(abs(local.x),abs(local.y));
+    else if(sh==2) d = (abs(local.x)+abs(local.y))*0.72;
+    else if(sh==4) d = min(max(abs(local.x),abs(local.y)*2.8), max(abs(local.x)*2.8,abs(local.y)));
+    else if(sh==5) d = max(abs(local.x)*0.55, abs(local.y)*2.2);
+    else d = length(local);
+    float mask = 1.0-smoothstep(r*(1.0-soft), r, d);
+    // trace bulbs grow arms toward neighbouring path bulbs -> glowing circuit lines
+    float link = tr*u_traceLink*path;
+    if(link > 0.001){
+      vec2 tt; float ts = max(u_traceScale,2.0), salt = ep*11.0+uSeed+87.0;
+      float dA = 9.0;
+      if(mazeWall(cell+vec2(1,0), ts, salt, tt, 0.0) > 0.5) dA = min(dA, local.x > 0.0 ? abs(local.y) : 9.0);
+      if(mazeWall(cell-vec2(1,0), ts, salt, tt, 0.0) > 0.5) dA = min(dA, local.x < 0.0 ? abs(local.y) : 9.0);
+      if(mazeWall(cell+vec2(0,1), ts, salt, tt, 0.0) > 0.5) dA = min(dA, local.y > 0.0 ? abs(local.x) : 9.0);
+      if(mazeWall(cell-vec2(0,1), ts, salt, tt, 0.0) > 0.5) dA = min(dA, local.y < 0.0 ? abs(local.x) : 9.0);
+      float aw = r*0.8;
+      float arm = 1.0-smoothstep(aw*(1.0-soft), aw, dA);
+      mask = max(mask, arm*link);
+    }
+    float core = exp(-d*d/(r*r+1e-4)*4.0)*u_core*mask;
+    vec3 coreCol = mix(col, vec3(1.0,0.96,0.94), u_coreWhite);
+    vec3 emit = col*mask + coreCol*core;
+    if(sh==3){ // RGB triad: three sub-pixels per bulb
+      float rr = r*0.46;
+      float mr = 1.0-smoothstep(rr*(1.0-soft), rr, length(local-vec2(-0.2,0.12)*u_bulbSize));
+      float mg = 1.0-smoothstep(rr*(1.0-soft), rr, length(local-vec2(0.2,0.12)*u_bulbSize));
+      float mb = 1.0-smoothstep(rr*(1.0-soft), rr, length(local-vec2(0.0,-0.2)*u_bulbSize));
+      emit = vec3(mr*col.r, mg*col.g, mb*col.b)*2.4;
+      mask = max(mr,max(mg,mb));
+    }
+
+    float on = lit*(1.0-dead)*(1.0-off)*(1.0-vd);
+    vec3 rgb = emit*b*on;
+    float a = clamp(mask*on*min(b,1.0),0.0,1.0);
+    if(u_halo > 0.001){
+      float hl = exp(-d*d/(0.25*0.25)*1.1)*u_halo*0.55*on*(1.0-mask);
+      rgb += col*hl*b; a += hl;
+    }
+    // dead bulbs inside the letters stay visible as a dark colour
+    if(u_deadShow > 0.001){ float dv = u_deadShow*mask*lit*(1.0-on)*(1.0-vd)*step(isField,0.5); rgb += u_deadColor*dv; a += dv; }
+    // ghosts of unlit bulbs
+    float gh = u_ghost*mask*(1.0-on);
+    rgb += mix(vec3(0.17,0.17,0.19), col*0.35+0.12, u_ghostTint)*gh; a += gh;
+    // colour wash: smooth letter-shaped glow behind the bulbs, strongest for saturated colours
+    if(u_wash > 0.001){
+      vec2 luvP = (vUv-uLogoRect.xy)/uLogoRect.zw;
+      float inP = step(0.0,luvP.x)*step(luvP.x,1.0)*step(0.0,luvP.y)*step(luvP.y,1.0);
+      float covP = smoothstep(u_threshold*0.6, u_threshold*1.4, textureLod(uLogo, luvP, max(uLogoLod+u_weight+0.5,0.0)).a*inP);
+      covP = max(covP, isBorder*lit*mask*2.0);
+      float sat = max(col.r,max(col.g,col.b)) - min(col.r,min(col.g,col.b));
+      vec3 wc = col*col*sat*u_wash*0.16*covP*introOn*(1.0-mask*on*0.6);
+      rgb += wc; a += max(wc.r,max(wc.g,wc.b));
+    }
+    outColor = vec4(rgb, clamp(a,0.0,1.0));
+  }`;
+
+  // ---- MOSH: codec crunch + datamosh feedback --------------------------
+  const MOSH = HEAD + `
+  uniform sampler2D uCur, uPrev; uniform float uKey;
+  uniform float u_mosh, u_moshBlock, u_moshMotion, u_moshDecay, u_jpeg, u_blockSize, u_chroma, u_moshStyle;
+  vec3 toYcc(vec3 c){ return vec3(dot(c,vec3(.299,.587,.114)), dot(c,vec3(-.1687,-.3313,.5)), dot(c,vec3(.5,-.4187,-.0813))); }
+  vec3 toRgb(vec3 y){ return vec3(y.x+1.402*y.z, y.x-.34414*y.y-.71414*y.z, y.x+1.772*y.y); }
+  vec4 T(vec2 p){ return texture(uCur, p/uRes); }
+  vec4 crunch(vec2 frag){
+    vec4 c = T(frag);
+    if(u_jpeg > 0.001){
+      float B = max(2.0, u_blockSize*uScale);
+      vec2 b0 = floor(frag/B)*B;
+      vec4 mean = (T(b0+B*vec2(.25,.25))+T(b0+B*vec2(.75,.25))+T(b0+B*vec2(.25,.75))+T(b0+B*vec2(.75,.75))+T(b0+B*.5))*0.2;
+      float q = mix(40.0, 1.2, u_jpeg);
+      vec4 det = floor((c-mean)*q+0.5)/q;
+      vec2 lp = (frag-b0)/B;
+      float ring = cos(3.14159*lp.x*2.0)*cos(3.14159*lp.y*2.0);
+      vec4 cj = mean + det*(1.0-u_jpeg*0.5);
+      cj.rgb += length(c.rgb-mean.rgb)*u_jpeg*0.25*ring;
+      c = max(cj, 0.0);
+    }
+    if(u_chroma > 0.001){
+      float cb = max(2.0, 10.0*uScale*(0.5+u_chroma));
+      vec2 off = vec2(u_chroma*18.0*uScale, 0.0);
+      vec4 cs = T(floor((frag-off)/cb)*cb + cb*0.5);
+      vec3 y1 = toYcc(c.rgb), y2 = toYcc(cs.rgb);
+      c.rgb = max(toRgb(vec3(y1.x, mix(y1.yz, y2.yz*1.3, clamp(u_chroma*1.4,0.0,1.0)))), 0.0);
+      c.a = max(c.a, cs.a*u_chroma*0.7);
+    }
+    return c;
+  }
+  void main(){
+    vec2 frag = vUv*uRes;
+    vec4 cur = crunch(frag);
+    if(uKey > 0.5 || u_mosh < 0.001){ outColor = cur; return; }
+    if(u_moshStyle > 0.5){   // Flow: pixels melt along a swirling current
+      vec2 p = frag*0.0032/uScale + uSeed*0.13;
+      float e = 0.04;
+      float n0 = fbm(p), nx = fbm(p+vec2(e,0.0)), ny = fbm(p+vec2(0.0,e));
+      vec2 curl = vec2(ny-n0, -(nx-n0))/e;
+      float an = uPhase*6.28318;
+      curl = mat2(cos(an),-sin(an),sin(an),cos(an))*curl;
+      vec2 mv = curl/(length(curl)+0.35)*u_moshMotion*uScale;
+      float rg = fbm(frag*0.0022/uScale + vec2(uSeed*1.7, uTick*0.07));
+      float hold = smoothstep(rg-0.18, rg+0.18, u_mosh);
+      vec4 prev = texture(uPrev, (frag-mv)/uRes);
+      outColor = mix(cur, max(prev, cur*0.35), hold*u_moshDecay);
+      return;
+    }
+    float MB = max(4.0, u_moshBlock*uScale);
+    vec2 blk = floor(frag/MB);
+    float h = hash13(vec3(blk, uTick+uSeed*3.0));
+    float region = vnoise(blk*0.18 + vec2(uTick*0.37, uSeed));
+    float hold = step(mix(h, region, 0.6), u_mosh);
+    float ang = vnoise(blk*0.07 + uSeed*0.7)*12.566 + uPhase*6.28318;
+    vec2 mv = vec2(cos(ang), sin(ang))*u_moshMotion*uScale*(0.4+0.6*hash12(blk+uSeed));
+    vec4 prev = texture(uPrev, (frag-mv)/uRes);
+    outColor = mix(cur, prev, hold*u_moshDecay);
+  }`;
+
+  // ---- GLOW ------------------------------------------------------------
+  const BLUR = HEAD + `
+  uniform sampler2D uSrc; uniform vec2 uDir; uniform vec2 uSrcRes;
+  void main(){
+    vec2 st = uDir/uSrcRes;
+    vec4 s = texture(uSrc, vUv)*0.2270270270;
+    s += (texture(uSrc, vUv+st*1.3846153846)+texture(uSrc, vUv-st*1.3846153846))*0.3162162162;
+    s += (texture(uSrc, vUv+st*3.2307692308)+texture(uSrc, vUv-st*3.2307692308))*0.0702702703;
+    outColor = s;
+  }`;
+
+  // ---- FINAL -----------------------------------------------------------
+  const FINAL = HEAD + `
+  uniform sampler2D uImg, uB1, uB2;
+  uniform float u_glow, u_pixelate, u_rgbSplit, u_tear, u_scanlines, u_grain, u_posterize, u_dither, u_bgOn;
+  uniform float u_driftX, u_driftY, u_driftStyle, u_shake, u_saturation, u_panel, u_panelRound, u_focus, u_panelGrid, u_cols;
+  uniform vec3 u_bg, u_panelColor, u_keyColor;
+  uniform float u_key, u_keyFringe, u_keyJag, u_keyCrawl, u_keyBlocks, u_keyBlockSize, u_keyShadow, u_keyShadowSize;
+  uniform float u_streak, u_streakLen, u_echo, u_echoCount, u_echoScale, u_echoCycles, u_mirror;
+  uniform float u_mapAmount, u_mapLevels, u_mapContrast, u_ditherStyle, u_screen, u_screenSize, u_speckle;
+  uniform vec3 u_m0, u_m1, u_m2, u_m3;
+  float bayer(vec2 p){ ivec2 q = ivec2(mod(p,4.0));
+    int i = q.x + q.y*4;
+    int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+    return float(m[i])/16.0; }
+  float dith(vec2 p){   // -0.5..0.5 threshold offset
+    int st = int(u_ditherStyle+0.5);
+    if(st==1) return hash13(vec3(p, uFrame*1.7+uSeed)) - 0.5;
+    if(st==2){ vec2 g = fract(p/max(3.0,4.0*uScale))-0.5; return length(g)*1.41 - 0.5; }
+    return bayer(p) - 0.5;
+  }
+  vec3 ramp(float l){
+    l = clamp(l,0.0,1.0)*3.0;
+    if(l < 1.0) return mix(u_m0, u_m1, l);
+    if(l < 2.0) return mix(u_m1, u_m2, l-1.0);
+    return mix(u_m2, u_m3, l-2.0);
+  }
+  vec4 Sfast(vec2 uv){
+    float ins = step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
+    return (texture(uImg,uv) + (texture(uB1,uv)*0.55 + texture(uB2,uv)*0.9)*u_glow)*ins; }
+  vec4 S(vec2 uv){
+    float ins = step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
+    vec4 b1 = texture(uB1,uv);
+    vec4 base = texture(uImg,uv);
+    if(u_focus > 0.001){   // camera soft focus: disc blur sized to the bulb pitch
+      vec2 rd = vec2(uRes.x/max(u_cols,1.0)*0.42*u_focus)/uRes;
+      vec4 acc = base;
+      for(int i=0;i<8;i++){ float an = float(i)*0.785398; acc += texture(uImg, uv+vec2(cos(an),sin(an))*rd); acc += texture(uImg, uv+vec2(cos(an+0.39),sin(an+0.39))*rd*0.5); }
+      base = mix(base, acc/17.0, clamp(u_focus*1.5,0.0,1.0));
+    }
+    return (base + (b1*0.55 + texture(uB2,uv)*0.9)*u_glow)*ins; }
+  void main(){
+    vec2 frag = vUv*uRes;
+    // camera drift + handheld shake (whole sign moves)
+    float de = u_driftStyle < 0.5 ? smoothstep(0.3, 1.0, uPhase) : 0.5-0.5*cos(6.28318*uPhase);
+    frag += vec2(-u_driftX, u_driftY)*de*uScale;
+    if(u_shake > 0.001) frag += (hash22(vec2(uFrame, uSeed+13.0))-0.5)*u_shake*7.0*uScale;
+    if(u_tear > 0.001){
+      float bh = max(1.0, (6.0+44.0*hash12(vec2(floor(frag.y/(36.0*uScale)), uTick+uSeed)))*uScale);
+      float band = floor(frag.y/bh);
+      if(hash13(vec3(band, uTick, uSeed+4.0)) < u_tear*0.3)
+        frag.x += (hash13(vec3(band, uTick, uSeed+8.0))-0.5)*u_tear*uRes.x*0.14;
+    }
+    if(u_streak > 0.001){   // horizontal codec smear
+      float bh = max(1.0, (2.0+22.0*hash12(vec2(floor(frag.y/(24.0*uScale)), uTick+uSeed+7.0)))*uScale);
+      float band = floor(frag.y/bh);
+      if(hash13(vec3(band, uTick, uSeed+17.0)) < u_streak*0.55){
+        float L = max(4.0, u_streakLen*uScale*(0.3+hash13(vec3(band, uTick, uSeed+18.0))));
+        float o = hash13(vec3(band, 3.7, uSeed+19.0))*L;
+        frag.x = floor((frag.x+o)/L)*L - o + 0.5;
+      }
+    }
+    if(u_pixelate >= 1.0){ float P = max(1.0, u_pixelate*uScale); frag = (floor(frag/P)+0.5)*P; }
+    vec2 uv = frag/uRes;
+    if(u_mirror > 0.5) uv.x = 0.5 - abs(uv.x-0.5);
+    if(u_mirror > 1.5) uv.y = 0.5 - abs(uv.y-0.5);
+    vec4 c;
+    if(u_rgbSplit > 0.001){
+      vec2 o = vec2(u_rgbSplit*uScale, 0.0)/uRes;
+      vec4 r = S(uv+o), g = S(uv), b = S(uv-o);
+      c = vec4(r.r, g.g, b.b, max(r.a, max(g.a, b.a)));
+    } else c = S(uv);
+    if(u_echo > 0.001){   // tunnel: shrinking copies zooming toward the centre (loop-safe)
+      float N = max(floor(u_echoCount+0.5),1.0);
+      float f = fract(uPhase*floor(u_echoCycles+0.5));
+      vec2 ctr = vec2(0.5);
+      for(int i=1;i<=12;i++){
+        if(float(i) > N) break;
+        float e = float(i) - f;
+        float s = pow(u_echoScale, e);
+        vec4 q = Sfast(ctr + (uv-ctr)/s);
+        float w = u_echo*smoothstep(0.0, 0.7, e)*(1.0 - e/(N+0.0001));
+        c.rgb += q.rgb*w*(1.0-c.a*0.6); c.a = max(c.a, q.a*w);
+      }
+    }
+    c.a = max(c.a, max(c.r, max(c.g, c.b)));
+    c = clamp(c, 0.0, 1.0);
+    if(u_scanlines > 0.001) c *= 1.0 - u_scanlines*0.7*step(0.5, fract(gl_FragCoord.y/max(2.0,3.0*uScale)));
+    if(u_posterize >= 2.0){
+      float L = u_posterize-1.0;
+      float dd = dith(gl_FragCoord.xy)*u_dither;
+      vec3 un = c.a > 0.001 ? c.rgb/c.a : vec3(0.0);
+      un = clamp(floor(un*L+0.5+dd)/L, 0.0, 1.0);
+      c.a = clamp(floor(c.a*L+0.5+dd)/L, 0.0, 1.0);
+      c.rgb = un*c.a;
+    } else if(u_dither > 0.001 && u_mapLevels < 1.5){
+      float dd = dith(gl_FragCoord.xy)*u_dither;
+      c.a = clamp(floor(c.a*4.0+0.5+dd)/4.0, 0.0, 1.0);
+      c.rgb = min(c.rgb, vec3(c.a));
+    }
+    if(u_mapAmount > 0.001){   // gradient map: recolour by brightness
+      vec3 un = c.a > 0.001 ? c.rgb/c.a : vec3(0.0);
+      float l = dot(un, vec3(0.299,0.587,0.114));
+      l = clamp((l-0.5)*u_mapContrast+0.5, 0.0, 1.0);
+      float na = c.a;
+      if(u_mapLevels >= 1.5){
+        float L = floor(u_mapLevels+0.5)-1.0;
+        float dd = dith(gl_FragCoord.xy)*max(u_dither,0.15);
+        l = clamp(floor(l*L+0.5+dd)/L, 0.0, 1.0);
+        na = step(0.5-dd*0.9, c.a);
+      }
+      c.a = mix(c.a, na, u_mapAmount);
+      c.rgb = mix(c.rgb, ramp(l)*c.a, u_mapAmount);
+    }
+    if(u_grain > 0.001){
+      float n = hash13(vec3(gl_FragCoord.xy, uFrame*1.37+uSeed)) - 0.5;
+      c.rgb = clamp(c.rgb + n*u_grain*0.5*c.a, 0.0, 1.0);
+    }
+    if(abs(u_saturation-1.0) > 0.001) c.rgb = max(mix(vec3(dot(c.rgb, vec3(0.299,0.587,0.114))), c.rgb, u_saturation), 0.0);
+    if(u_screen > 0.001){   // halftone screen: dot size follows brightness
+      float P = max(2.0, u_screenSize*uScale);
+      vec2 g = fract(gl_FragCoord.xy/P)-0.5;
+      float lum = dot(c.rgb, vec3(0.299,0.587,0.114));
+      float rad = sqrt(clamp(lum*1.3,0.0,1.0))*0.6;
+      float dm = 1.0 - smoothstep(rad-0.1, rad+0.1, length(g));
+      c *= mix(1.0, dm*1.3, u_screen);
+    }
+    if(u_speckle > 0.001){   // stray coloured sensor pixels
+      vec2 sp = floor(gl_FragCoord.xy/max(1.0, 2.0*uScale));
+      if(hash13(vec3(sp, uFrame+uSeed+77.0)) < u_speckle*0.03){
+        vec3 sc = hsv2rgb(vec3(hash13(vec3(sp, uFrame*3.1+uSeed+78.0)), 0.8, 0.9));
+        c = vec4(max(c.rgb, sc), max(c.a, 0.9));
+      }
+    }
+    if(u_panel > 0.001){
+      vec2 q = abs(uv-0.5)*uRes, hb = uRes*0.5;
+      float rr = u_panelRound*min(uRes.x,uRes.y);
+      float dd = length(max(q-(hb-rr),0.0)) - rr;
+      float pm = (1.0-smoothstep(-1.5,0.0,dd))*u_panel;
+      vec3 pc = u_panelColor;
+      if(u_panelGrid > 0.001){
+        float cp = uRes.x/max(u_cols,1.0);
+        vec2 gp = abs(fract(frag/cp)-0.5);
+        float gl = smoothstep(0.38,0.5,max(gp.x,gp.y));
+        vec2 mp = fract(frag/(cp*16.0));
+        float seam = max(step(mp.x,0.5/16.0), step(mp.y,0.5/16.0));
+        pc *= 1.0 + u_panelGrid*(gl*0.22 - 0.05 - seam*0.3);
+      }
+      c.rgb += pc*pm*(1.0-c.a); c.a += pm*(1.0-c.a);
+    }
+    if(u_key > 0.001){   // bad cut-out: crude luma key leaves a dirty matte
+      float J = max(1.0, u_keyJag*uScale);
+      vec2 kc = floor(frag/J); vec2 kuv = (kc+0.5)*J/uRes;
+      float fw = (1.0 + u_keyFringe*11.0)*uScale;
+      float kl = 0.0;
+      for(int i=0;i<9;i++){
+        vec2 ko = i == 0 ? vec2(0.0) : vec2(cos(float(i)*0.785398), sin(float(i)*0.785398))*fw/uRes;
+        vec4 k1 = texture(uB1, kuv+ko), k0 = texture(uImg, kuv+ko);
+        kl = max(kl, max(k1.r, max(k1.g, k1.b)) + 0.5*max(k0.r, max(k0.g, k0.b)));
+      }
+      float kn = (hash13(vec3(kc, floor(uFrame/2.0)+uSeed+90.0))-0.5)*u_keyCrawl*0.3;
+      float km = step(0.2, kl + kn);
+      if(u_keyBlocks > 0.001){
+        float Bk = max(4.0, u_keyBlockSize*uScale); vec2 bc = floor(frag/Bk);
+        vec4 bb = texture(uB2, (bc+0.5)*Bk/uRes);
+        float keepB = step(hash13(vec3(bc, floor(uFrame/6.0)+uSeed+91.0)), u_keyBlocks);
+        km = max(km, step(0.07, max(bb.r, max(bb.g, bb.b)))*keepB);
+      }
+      if(u_keyShadow > 0.001){
+        float sr = u_keyShadowSize*uScale, sa = 0.0;
+        for(int i=0;i<12;i++){ float an = float(i)*0.5236; vec4 sb = texture(uB2, uv + vec2(cos(an),sin(an))*sr*(0.45+0.55*fract(float(i)*0.618))/uRes); sa += max(sb.r, max(sb.g, sb.b)); }
+        km = max(km, clamp((sa/12.0-0.04)*5.0, 0.0, 1.0)*u_keyShadow);
+      }
+      c = vec4(mix(c.rgb, (c.rgb + u_keyColor*(1.0-c.a))*km, u_key), mix(c.a, km, u_key));
+    }
+    if(u_bgOn > 0.5) c = vec4(c.rgb + u_bg*(1.0-c.a), 1.0);
+    outColor = c;
+  }`;
+
+  // ------------------------------------------------------------------
+  // 3. ENGINE
+  // ------------------------------------------------------------------
+  function hexToRgb(h) {
+    h = String(h || '#000').replace('#', '');
+    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    const n = parseInt(h, 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+
+  /**
+   * "Solid letters": fills the inside of outline lettering (like TRAVEL)
+   * while keeping real counters (holes in A, R, O…) empty. Works on the
+   * nesting of shapes: a white region wrapped in a thin ink ring and at
+   * least half the ring's area is treated as a letter body and filled;
+   * ink shapes inside a filled body (the solid counters) are cleared.
+   */
+  function solidify(cx, W, H) {
+    const id = cx.getImageData(0, 0, W, H), d = id.data, N = W * H;
+    const ink = new Uint8Array(N);
+    for (let i = 0; i < N; i++) ink[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+    const lab = new Int32Array(N).fill(-1), stack = new Int32Array(N);
+    const area = [], isInk = [], border = [];
+    for (let i = 0; i < N; i++) {
+      if (lab[i] >= 0) continue;
+      const c = area.length, k = ink[i];
+      let sp = 0, n = 0, bd = false;
+      stack[sp++] = i; lab[i] = c;
+      while (sp) {
+        const p = stack[--sp]; n++;
+        const x = p % W, y = (p / W) | 0;
+        if (x === 0 || y === 0 || x === W - 1 || y === H - 1) bd = true;
+        if (x > 0 && lab[p - 1] < 0 && ink[p - 1] === k) { lab[p - 1] = c; stack[sp++] = p - 1; }
+        if (x < W - 1 && lab[p + 1] < 0 && ink[p + 1] === k) { lab[p + 1] = c; stack[sp++] = p + 1; }
+        if (y > 0 && lab[p - W] < 0 && ink[p - W] === k) { lab[p - W] = c; stack[sp++] = p - W; }
+        if (y < H - 1 && lab[p + W] < 0 && ink[p + W] === k) { lab[p + W] = c; stack[sp++] = p + W; }
+      }
+      area.push(n); isInk.push(k); border.push(bd);
+    }
+    const C = area.length, adj = Array.from({ length: C }, () => new Set());
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x, a = lab[p];
+      if (x < W - 1 && lab[p + 1] !== a) { adj[a].add(lab[p + 1]); adj[lab[p + 1]].add(a); }
+      if (y < H - 1 && lab[p + W] !== a) { adj[a].add(lab[p + W]); adj[lab[p + W]].add(a); }
+    }
+    const depth = new Int32Array(C).fill(-1), q = [];
+    for (let c = 0; c < C; c++) if (border[c] && !isInk[c]) { depth[c] = 0; q.push(c); }
+    for (let c = 0; c < C; c++) if (border[c] && isInk[c] && depth[c] < 0) { depth[c] = 1; q.push(c); }
+    for (let h = 0; h < q.length; h++) { const c = q[h]; adj[c].forEach(nb => { if (depth[nb] < 0) { depth[nb] = depth[c] + 1; q.push(nb); } }); }
+    const fill = new Uint8Array(C), clear = new Uint8Array(C);
+    for (let c = 0; c < C; c++) {
+      if (isInk[c] || depth[c] !== 2) continue;
+      let ring = 0; adj[c].forEach(nb => { if (depth[nb] === 1) ring = Math.max(ring, area[nb]); });
+      if (ring && area[c] / ring > 0.5) fill[c] = 1;
+    }
+    for (let c = 0; c < C; c++) if (fill[c]) {
+      const st = [c];
+      while (st.length) { const k = st.pop(); adj[k].forEach(nb => { if (depth[nb] > depth[k] && !clear[nb]) { clear[nb] = 1; st.push(nb); } }); }
+    }
+    for (let i = 0; i < N; i++) {
+      const c = lab[i];
+      if (fill[c]) d[i * 4 + 3] = 255; else if (clear[c]) d[i * 4 + 3] = 0;
+    }
+    cx.putImageData(id, 0, 0);
+  }
+
+  // Exact Euclidean distance transform (Felzenszwalb & Huttenlocher), squared distances in place.
+  function edt(g, w, h) {
+    const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    const pass = len => {
+      let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+      for (let q = 1; q < len; q++) {
+        let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+      }
+      k = 0;
+      for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+    };
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; pass(h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; pass(w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
+  }
+  /** Signed distance field of the logo (px at SW wide, + outside), rows bottom-up for GL. */
+  function buildSdf(srcCanvas, SW) {
+    const SH = Math.max(4, Math.round(SW * srcCanvas.height / srcCanvas.width));
+    const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+    const x = c.getContext('2d'); x.drawImage(srcCanvas, 0, 0, SW, SH);
+    const a = x.getImageData(0, 0, SW, SH).data, N = SW * SH;
+    const out = new Float64Array(N), inn = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const ink = a[i * 4 + 3] > 127; out[i] = ink ? 0 : 1e20; inn[i] = ink ? 1e20 : 0; }
+    edt(out, SW, SH); edt(inn, SW, SH);
+    const sd = new Float32Array(N);
+    for (let y = 0; y < SH; y++) for (let xx = 0; xx < SW; xx++) {
+      const i = y * SW + xx, o = (SH - 1 - y) * SW + xx;
+      sd[o] = out[i] > 0 ? Math.sqrt(out[i]) - 0.5 : 0.5 - Math.sqrt(inn[i]);
+    }
+    return { sd, SW, SH };
+  }
+
+  class Engine {
+    constructor(canvas, params) {
+      this.canvas = canvas;
+      const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+      if (!gl) throw new Error('WebGL2 is not available in this browser.');
+      this.gl = gl;
+      this.params = Object.assign(defaults(), params || {});
+      this.hdr = !!gl.getExtension('EXT_color_buffer_float');
+      gl.getExtension('OES_texture_float_linear');
+      this.vb = [0, 0, 1464, 1009];
+      this.progs = {
+        sign: this._prog(SIGN), mosh: this._prog(MOSH), blur: this._prog(BLUR), final: this._prog(FINAL),
+      };
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      this.logoTex = gl.createTexture();
+      this.sdfTex = gl.createTexture(); this.sdfW = 1;
+      gl.bindTexture(gl.TEXTURE_2D, this.sdfTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([1000]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      this.logoW = 1;
+      this.fbos = null;
+      this.reset();
+      this.setSize(canvas.width || 960);
+    }
+
+    _prog(fs) {
+      const gl = this.gl;
+      const mk = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+        return s;
+      };
+      const p = gl.createProgram();
+      gl.attachShader(p, mk(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+      gl.bindAttribLocation(p, 0, 'aPos');
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const locs = {};
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const info = gl.getActiveUniform(p, i);
+        locs[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name);
+      }
+      return { p, locs };
+    }
+
+    _tex(w, h) {
+      const gl = this.gl;
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      return { t, fb, w, h };
+    }
+
+    _freeFbos() {
+      if (!this.fbos) return;
+      const gl = this.gl;
+      Object.values(this.fbos).forEach(f => { gl.deleteTexture(f.t); gl.deleteFramebuffer(f.fb); });
+      this.fbos = null;
+    }
+
+    /** aspect = height / width for the current logo + padding */
+    get aspect() {
+      const [, , w, h] = this.vb; const p = +this.params.padding;
+      return (h / w + 2 * p) / (1 + 2 * p);
+    }
+
+    /** Resize the render. Height follows the logo's shape. */
+    setSize(width) {
+      width = Math.max(64, Math.round(width));
+      const height = Math.max(32, Math.round(width * this.aspect));
+      if (this.fbos && this.canvas.width === width && this.canvas.height === height) return;
+      this.canvas.width = width; this.canvas.height = height;
+      this._freeFbos();
+      const hw = Math.max(1, width >> 1), hh = Math.max(1, height >> 1);
+      const qw = Math.max(1, width >> 2), qh = Math.max(1, height >> 2);
+      this.fbos = {
+        sign: this._tex(width, height), moshA: this._tex(width, height), moshB: this._tex(width, height),
+        h1: this._tex(hw, hh), h2: this._tex(hw, hh), q1: this._tex(qw, qh), q2: this._tex(qw, qh),
+      };
+      this.reset();
+    }
+
+    setParams(p) {
+      const prevAspect = this.aspect, prevFill = this.params.letterFill;
+      Object.assign(this.params, p);
+      if (this.params.letterFill !== prevFill && this._logoSrc) this.setLogo(this._logoSrc, this._logoOpts);
+      if (Math.abs(prevAspect - this.aspect) > 1e-6) this.setSize(this.canvas.width);
+    }
+
+    /** Clears datamosh history (call before a deterministic export). */
+    reset() { this.lastKeySlot = -1; this.flip = false; this.frames = 0; }
+
+    introLength() { return this.params.intro ? +this.params.introLength : 0; }
+
+    /**
+     * Load the logo. `src` = SVG markup string, or an image URL / data URL.
+     * opts.viewBox = [x,y,w,h] crops an SVG. Raster images without
+     * transparency are keyed by darkness (dark pixels = lit bulbs).
+     */
+    setLogo(src, opts = {}) { return (this._logoPromise = this._setLogo(src, opts)); }
+    /** Resolves once the latest logo load / re-raster has finished. */
+    whenReady() { return (this._logoPromise || Promise.resolve()).catch(() => {}); }
+    async _setLogo(src, opts = {}) {
+      this._logoSrc = src; this._logoOpts = opts;
+      const token = this._logoToken = (this._logoToken || 0) + 1;
+      let url, revoke = false, isSvg = typeof src === 'string' && src.trim().startsWith('<');
+      if (isSvg) {
+        const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+        const svg = doc.documentElement;
+        let vb = opts.viewBox || (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+        if (!vb || vb.length !== 4 || vb.some(isNaN)) vb = [0, 0, +svg.getAttribute('width') || 1000, +svg.getAttribute('height') || 1000];
+        svg.setAttribute('viewBox', vb.join(' '));
+        svg.setAttribute('width', vb[2]); svg.setAttribute('height', vb[3]);
+        svg.querySelectorAll('[clip-path]').forEach(n => n.removeAttribute('clip-path'));
+        url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+        revoke = true;
+        this.vb = vb;
+      } else {
+        url = src;
+      }
+      const img = await new Promise((res, rej) => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => res(im); im.onerror = () => rej(new Error('Could not load logo image'));
+        im.src = url;
+      });
+      if (revoke) URL.revokeObjectURL(url);
+      if (token !== this._logoToken) return;   // a newer logo load superseded this one
+      if (!isSvg) this.vb = [0, 0, img.naturalWidth, img.naturalHeight];
+      const LW = 2048, LH = Math.max(8, Math.round(LW * this.vb[3] / this.vb[2]));
+      const cv = document.createElement('canvas'); cv.width = LW; cv.height = LH;
+      const cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0, LW, LH);
+      if (!isSvg) {
+        const id = cx.getImageData(0, 0, LW, LH), d = id.data;
+        const opaque = d[3] > 250 && d[(LW * LH - 1) * 4 + 3] > 250;
+        if (opaque) for (let i = 0; i < d.length; i += 4) {
+          const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+          d[i + 3] = Math.round((1 - lum) * 255);
+        }
+        cx.putImageData(id, 0, 0);
+      }
+      if (this.params.letterFill === 'Solid letters') solidify(cx, LW, LH);
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.logoTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.logoW = LW;
+      // distance field for neon tubes + lit-field plate
+      const S = buildSdf(cv, 1024);
+      gl.bindTexture(gl.TEXTURE_2D, this.sdfTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, S.SW, S.SH, 0, gl.RED, gl.FLOAT, S.sd);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.sdfW = S.SW;
+      this.setSize(this.canvas.width);
+    }
+
+    /** Loop timing for absolute time t (seconds). */
+    timing(t) {
+      const P = this.params;
+      const intro = this.introLength();
+      const fps = +P.fps || 30;
+      const loop = Math.max(1 / fps, Math.round(Math.max(0.1, +P.loop) * fps) / fps);  // snapped to whole frames
+      const inIntro = t < intro;
+      const lt = inIntro ? t : t - intro;
+      let phase = (lt / loop) % 1; if (phase < 0) phase += 1;
+      const ch = +P.choppy || 0;
+      if (ch > 0) {                       // low-fps hold, loop-safe
+        const S = Math.max(1, Math.round(loop * ch));
+        phase = Math.floor(phase * S + 1e-6) / S;
+        if (inIntro) t = Math.floor(t * ch) / ch;
+      }
+      const ticks = Math.max(1, Math.round(+P.flickerRate * loop));
+      const tick = Math.min(ticks - 1, Math.floor(phase * ticks + 1e-6));
+      const drift = Math.round(+P.drift);
+      const epoch = drift > 0 && !inIntro ? Math.min(drift - 1, Math.floor(phase * drift + 1e-6)) : 0;
+      const loopFrames = Math.max(1, Math.round(loop * fps));
+      return {
+        time: t, intro: inIntro ? t / intro : 1, phase, tick, ticks, epoch,
+        frame: Math.round(phase * loopFrames) % loopFrames, loopFrames, loop, fps,
+        keySlot: Math.floor(phase * Math.max(1, Math.round(+P.moshKeys)) + 1e-6) + (inIntro ? 1000 : 0),
+      };
+    }
+
+    _uniforms(prog, T) {
+      const gl = this.gl, L = prog.locs, P = this.params;
+      const set1 = (n, v) => { if (L[n]) gl.uniform1f(L[n], v); };
+      set1('uScale', this.canvas.width / 1920);
+      set1('uPhase', T.phase); set1('uTick', T.tick); set1('uTicks', T.ticks);
+      set1('uEpoch', T.epoch); set1('uIntro', T.intro); set1('uTime', T.time);
+      set1('uFrame', T.frame); set1('uSeed', +P.seed || 0);
+      for (const s of SCHEMA) {
+        const loc = L['u_' + s.key]; if (!loc) continue;
+        const v = P[s.key];
+        if (s.type === 'color') gl.uniform3fv(loc, hexToRgb(v));
+        else if (s.type === 'select') gl.uniform1f(loc, Math.max(0, s.options.indexOf(String(v))));
+        else if (s.type === 'bool') gl.uniform1f(loc, v ? 1 : 0);
+        else gl.uniform1f(loc, +v);
+      }
+    }
+
+    _pass(name, target, w, h, T, extra) {
+      const gl = this.gl, prog = this.progs[name];
+      gl.useProgram(prog.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
+      gl.viewport(0, 0, w, h);
+      if (prog.locs.uRes) gl.uniform2f(prog.locs.uRes, w, h);
+      this._uniforms(prog, T);
+      let unit = 0;
+      for (const [k, v] of Object.entries(extra || {})) {
+        const loc = prog.locs[k]; if (!loc) continue;
+        if (v && v.tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(loc, unit++); }
+        else if (Array.isArray(v)) gl['uniform' + v.length + 'fv'](loc, v);
+        else gl.uniform1f(loc, v);
+      }
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    /** Render the frame for absolute time t (seconds since start). */
+    renderAt(t) {
+      const gl = this.gl, F = this.fbos, W = this.canvas.width, H = this.canvas.height, P = this.params;
+      const T = this.timing(t);
+      gl.disable(gl.BLEND);
+
+      // 1. sign
+      const p = +P.padding, [, , vw, vh] = this.vb;
+      const rw = 1 / (1 + 2 * p), rh = (vh / vw) / (vh / vw + 2 * p);
+      const rect = [p * rw, p / (vh / vw + 2 * p), rw, rh];
+      const lod = Math.log2(Math.max(1e-3, this.logoW / (+P.cols * rw)));
+      this._pass('sign', F.sign, W, H, T, { uLogo: { tex: this.logoTex }, uSdf: { tex: this.sdfTex }, uLogoRect: rect, uLogoLod: lod, uSdfScale: rect[2] * W / this.sdfW });
+
+      // 2. mosh (ping-pong)
+      const key = (T.keySlot !== this.lastKeySlot) || this.frames === 0;
+      this.lastKeySlot = T.keySlot;
+      const dst = this.flip ? F.moshB : F.moshA, prev = this.flip ? F.moshA : F.moshB;
+      this._pass('mosh', dst, W, H, T, { uCur: { tex: F.sign.t }, uPrev: { tex: prev.t }, uKey: key ? 1 : 0 });
+      this.flip = !this.flip;
+
+      // 3. glow
+      const R = +P.glowRadius * Math.max(0.25, W / 960);   // same look at any export size
+      if (+P.glow > 0.001 || +P.focus > 0.001) {
+        this._pass('blur', F.h1, F.h1.w, F.h1.h, T, { uSrc: { tex: dst.t }, uDir: [R, 0], uSrcRes: [W, H] });
+        this._pass('blur', F.h2, F.h2.w, F.h2.h, T, { uSrc: { tex: F.h1.t }, uDir: [0, R], uSrcRes: [F.h1.w, F.h1.h] });
+        this._pass('blur', F.q1, F.q1.w, F.q1.h, T, { uSrc: { tex: F.h2.t }, uDir: [R * 1.6, 0], uSrcRes: [F.h2.w, F.h2.h] });
+        this._pass('blur', F.q2, F.q2.w, F.q2.h, T, { uSrc: { tex: F.q1.t }, uDir: [0, R * 1.6], uSrcRes: [F.q1.w, F.q1.h] });
+      }
+
+      // 4. final to canvas
+      this._pass('final', null, W, H, T, { uImg: { tex: dst.t }, uB1: { tex: F.h2.t }, uB2: { tex: F.q2.t } });
+      this.frames++;
+      return T;
+    }
+  }
+
+  Engine.SCHEMA = SCHEMA;
+  Engine.LOGO_VIEWBOXES = LOGO_VIEWBOXES;
+  Engine.defaults = defaults;
+  return Engine;
+})();
+if (typeof window !== 'undefined') window.TALedEngine = TALedEngine;
+
+</script>
+<script id="ta-library">
+/* =====================================================================
+   LIBRARY — palettes and style presets.
+   This is the easiest place to add things. Copy a block, rename it,
+   change the numbers. Any key from the SCHEMA (in the engine) can go
+   in a preset; anything you leave out falls back to its default.
+   Tip: dial a look in the Lab, hit "Copy preset code", paste it here.
+   ===================================================================== */
+const PALETTES = {
+  'HOTEL reference':{ colors: ['#ff4030', '#ff7fb0', '#3f5cff', '#f4f0e6'], count: 4 },
+  'Hotel sign':     { colors: ['#ff3a2e', '#ff8fb8', '#3d5bff', '#f2eeff'], count: 3 },
+  'Motel red':      { colors: ['#ff2414', '#ff5a2e', '#ff9a7a', '#ffe3d6'], count: 2 },
+  'TA pink/orange': { colors: ['#ff9fd0', '#ff8a1f', '#ffe9f4', '#ff4f9a'], count: 2 },
+  'Amber terminal': { colors: ['#ffb000', '#ff7a00', '#ffd27a', '#ffffff'], count: 2 },
+  'Ice':            { colors: ['#7fd6ff', '#3d5bff', '#ffffff', '#a58cff'], count: 3 },
+  'Acid':           { colors: ['#39ff14', '#00ffd0', '#f6ff00', '#ffffff'], count: 3 },
+  'Stadium RGB':    { colors: ['#ff2a2a', '#2aff6a', '#2a6aff', '#ffffff'], count: 4 },
+  'Mono white':     { colors: ['#fff6e8', '#ffffff', '#ffe9c9', '#ffffff'], count: 1 },
+};
+
+const PRESETS = {
+  // Matched frame-by-frame to the HOTEL GIF in the brief (17 frames @ 12.5fps).
+  'HOTEL reference': {
+    palette: 'HOTEL reference',
+    params: {
+      letterFill: 'Solid letters', threshold: 0.4, weight: 0,
+      cols: 72, bulbShape: 'Round', bulbSize: 0.7, bulbSoft: 0.6, core: 1.0, coreWhite: 0.6, halo: 1.0, jitter: 0.03,
+      ghost: 0.05, ghostTint: 0,
+      colourHard: 1, colourScale: 1, colourNoise: 0.12, sprinkle: 0.02, brightness: 1.45, variance: 0.25,
+      w0: 2, w1: 1, w2: 1, w3: 1, d0: 0.95, d1: 1, d2: 0.97, d3: 0.45, z0: 0.3, z1: 0, z2: 0.15, z3: 0,
+      t0: 0.12, t1: 0.75, t2: 0, t3: 0, traceScale: 2, traceLink: 1, wash: 0.8, dissolve: 0.6,
+      deadRandom: 0.02, maze: 0, mazeStyle: 'Diagonal', mazeScale: 3, clusters: 0.06, clusterScale: 6, segmentFail: 0.02,
+      motion: 'Colour sweep', loop: 1.4, speed: 1, steps: 6, flicker: 0.04, flickerRate: 12.5, globalFlicker: 0.03,
+      introLength: 2,
+      panel: 0.95, panelColor: '#22242a', panelGrid: 0.6, panelRound: 0.03, border: 1, borderInset: 1, borderChase: 1,
+      choppy: 12.5, driftY: 26, driftX: 8, driftStyle: 'Snap back', shake: 0.15, saturation: 1, focus: 0.5,
+      grain: 0.14, chroma: 0.15, glow: 0.8, glowRadius: 0.8,
+    },
+  },
+  'Hotel sign': {
+    palette: 'Hotel sign',
+    params: {},
+  },
+  'Dying motel': {
+    palette: 'Motel red',
+    params: { cols: 110, deadRandom: 0.18, maze: 0.35, clusters: 0.55, clusterScale: 9, segmentFail: 0.45,
+      flicker: 0.35, globalFlicker: 0.5, colourNoise: 0.5, motion: 'Hold', glow: 1.1, glowRadius: 1.6, ghost: 0.05 },
+  },
+  'Stadium board': {
+    palette: 'Stadium RGB',
+    params: { cols: 230, bulbShape: 'RGB triad', bulbSize: 0.95, core: 0.2, jitter: 0.02, maze: 0.2, deadRandom: 0.04,
+      clusters: 0.1, motion: 'Colour sweep', speed: 2, colourScale: 1.6, chroma: 0.35, glow: 0.5 },
+  },
+  'Crunched': {
+    palette: 'Hotel sign',
+    params: { cols: 96, jpeg: 0.65, blockSize: 16, chroma: 0.5, posterize: 5, dither: 0.9, rgbSplit: 4, tear: 0.25,
+      pixelate: 4, grain: 0.25, glow: 0.4 },
+  },
+  'Datamosh melt': {
+    palette: 'Hotel sign',
+    params: { cols: 120, mosh: 0.62, moshDecay: 0.96, moshMotion: 9, moshBlock: 24, moshKeys: 1, jpeg: 0.35,
+      blockSize: 16, chroma: 0.4, motion: 'Pulse rings', glow: 0.8 },
+  },
+  'Ghost grid': {
+    palette: 'Ice',
+    params: { cols: 170, ghost: 0.09, motion: 'Scan wipe', speed: 2, deadRandom: 0.2, maze: 0.55, mazeStyle: 'Diagonal',
+      bulbShape: 'Square', bulbSize: 0.62, scanlines: 0.35, glow: 0.9 },
+  },
+  'TA brand':  {
+    palette: 'TA pink/orange',
+    params: { motion: 'Glitch blocks', cols: 130, colourScale: 1.2, maze: 0.45, flicker: 0.22, glow: 0.9 },
+  },
+  'R4 · 401 SUNBORN': {
+    // 205 base + pink outline, visible dead patches, protected tagline, 307's drift-down motion
+    params: {"letterFill": "Solid letters", "threshold": 0.4, "weight": 0, "cols": 230, "bulbShape": "Diamond", "bulbSize": 0.95, "bulbSoft": 0.35, "core": 0.2, "halo": 0, "coreWhite": 0, "jitter": 0.02, "ghost": 0, "ghostTint": 1, "c0": "#ff2414", "c1": "#ff5a2e", "c2": "#ff9a7a", "c3": "#ffe3d6", "colourCount": 2, "colourHard": 0.92, "colourScale": 1.6, "colourNoise": 1.1, "sprinkle": 0.03, "brightness": 1.25, "variance": 0.35, "w0": 1, "w1": 1, "w2": 1, "w3": 1, "d0": 1, "d1": 1, "d2": 1, "d3": 1, "z0": 0, "z1": 0, "z2": 0, "z3": 0, "t0": 0, "t1": 0, "t2": 0, "t3": 0, "traceScale": 2, "traceLink": 0.6, "wash": 0, "dissolve": 0.4, "deadRandom": 0.14, "maze": 0.12, "mazeStyle": "Right-angle", "mazeScale": 3, "clusters": 0.5, "clusterScale": 4.5, "segmentFail": 0.08, "drift": 1, "motion": "Colour sweep", "loop": 1.8, "speed": 1, "steps": 6, "flicker": 0.1, "flickerRate": 8, "globalFlicker": 0.06, "intro": false, "introLength": 2.5, "pixelate": 0, "jpeg": 0, "blockSize": 12, "chroma": 0.35, "posterize": 0, "dither": 0, "rgbSplit": 0, "tear": 0, "scanlines": 0, "grain": 0, "mosh": 0.08, "moshDecay": 0.9, "moshMotion": 5, "moshBlock": 48, "moshKeys": 1, "panel": 0, "panelColor": "#17171c", "panelGrid": 0, "panelRound": 0.03, "border": 0, "borderInset": 1, "borderChase": 1, "choppy": 10.5, "driftY": 24, "driftX": 12, "driftStyle": "Snap back", "focus": 0, "shake": 0.19, "saturation": 1, "glow": 0.3, "glowRadius": 1.2, "seed": 7, "edge": 1.6, "edgeColor": "#ff9aa8", "edgeKeep": 0.78, "deadShow": 0.9, "deadColor": "#6b0f12", "tagKeep": 0.85, "tagZone": 0.175},
+  },
+  'R4 · 402 SUNBORN match': {
+    // matched to the SUNBORN reference on black: square bulbs, checker weave, thin pink outline grown outward, maroon dead patches
+    params: {"letterFill": "Solid letters", "threshold": 0.3, "weight": 0, "cols": 140, "bulbShape": "Square", "bulbSize": 1.3, "bulbSoft": 0.45, "core": 0.0, "halo": 0, "coreWhite": 0, "jitter": 0, "ghost": 0, "ghostTint": 1, "c0": "#e03a3c", "c1": "#cc3034", "c2": "#ff9a7a", "c3": "#ffe3d6", "colourCount": 2, "colourHard": 0.92, "colourScale": 1, "colourNoise": 0.4, "sprinkle": 0, "brightness": 1.0, "variance": 0.12, "w0": 1, "w1": 1, "w2": 1, "w3": 1, "d0": 1, "d1": 1, "d2": 1, "d3": 1, "z0": 0, "z1": 0, "z2": 0, "z3": 0, "t0": 0, "t1": 0, "t2": 0, "t3": 0, "traceScale": 2, "traceLink": 0.6, "wash": 0, "dissolve": 0.2, "deadRandom": 0.09, "maze": 0, "mazeStyle": "Right-angle", "mazeScale": 3, "clusters": 0.42, "clusterScale": 2.2, "segmentFail": 0.03, "drift": 1, "motion": "Colour sweep", "loop": 1.8, "speed": 1, "steps": 6, "flicker": 0.05, "flickerRate": 8, "globalFlicker": 0.03, "intro": false, "introLength": 2.5, "pixelate": 0, "jpeg": 0, "blockSize": 12, "chroma": 0.1, "posterize": 0, "dither": 0, "rgbSplit": 0, "tear": 0, "scanlines": 0, "grain": 0, "mosh": 0, "moshDecay": 0.9, "moshMotion": 5, "moshBlock": 48, "moshKeys": 1, "panel": 0, "panelColor": "#17171c", "panelGrid": 0, "panelRound": 0.03, "border": 0, "borderInset": 1, "borderChase": 1, "choppy": 10.5, "driftY": 24, "driftX": 12, "driftStyle": "Snap back", "focus": 0.3, "shake": 0.19, "saturation": 1, "glow": 0.5, "glowRadius": 0.7, "seed": 7, "edge": 0.0, "edgeColor": "#f7a8c6", "edgeKeep": 0.88, "deadShow": 1, "deadColor": "#56061a", "tagKeep": 0.9, "tagZone": 0.175, "weave": 0.6, "edgeOut": 1.0, "edgeRough": 0.55},
+  },
+  'R4 · 403 red + pink outline': {
+    // 201 grid, drift and glow + 205's internal motion and decay, red fill, faded pink outline, shifting blank patches
+    params: {"blockSize": 12, "border": 0.2, "borderChase": 2, "borderInset": 1, "brightness": 1.35, "bulbShape": "Round", "bulbSize": 0.66, "bulbSoft": 0.52, "c0": "#ff2a22", "c1": "#f0322e", "c2": "#ff4a3c", "c3": "#e02420", "choppy": 10.5, "chroma": 0, "clusterScale": 7, "clusters": 0.1, "colourCount": 3, "colourHard": 0.92, "colourNoise": 1.1, "colourScale": 1.6, "cols": 190, "core": 0.97, "coreWhite": 0.12, "d0": 1, "d1": 1, "d2": 1, "d3": 1, "deadRandom": 0.135, "dissolve": 0.6, "dither": 0, "drift": 1, "driftStyle": "Snap back", "driftX": 12, "driftY": 24, "flicker": 0.17, "flickerRate": 1, "focus": 0.47, "ghost": 0.105, "ghostTint": 0.45, "globalFlicker": 0.12, "glow": 1.09, "glowRadius": 1.4, "grain": 0.19, "halo": 0.41, "intro": false, "introLength": 2, "jitter": 0.12, "jpeg": 0, "letterFill": "Solid letters", "loop": 1.8, "maze": 0.2, "mazeScale": 3, "mazeStyle": "Right-angle", "mosh": 0.08, "moshBlock": 48, "moshDecay": 0.9, "moshKeys": 1, "moshMotion": 5, "motion": "Colour sweep", "panel": 0.64, "panelColor": "#17171c", "panelGrid": 0, "panelRound": 0.03, "pixelate": 0, "posterize": 0, "rgbSplit": 0, "saturation": 1, "scanlines": 0, "seed": 7, "segmentFail": 0.12, "shake": 0.19, "speed": 1, "sprinkle": 0.05, "steps": 0, "t0": 0, "t1": 0, "t2": 0, "t3": 0, "tear": 0, "threshold": 0.4, "traceLink": 0.6, "traceScale": 2, "variance": 0.35, "w0": 1, "w1": 1, "w2": 1, "w3": 1, "wash": 0, "weight": 0, "z0": 0, "z1": 0, "z2": 0, "z3": 0, "edge": 1.8, "edgeOut": 0.8, "edgeRough": 0.6, "edgeFade": 0.8, "edgeColor": "#ff9ec6", "edgeKeep": 0.8, "voids": 0.48, "voidScale": 5, "voidShift": 0, "voidGrain": 0.7, "tagKeep": 0.85, "tagZone": 0.175, "deadShow": 0, "weave": 0},
+  },
+  'Clean LED': {
+    palette: 'Mono white',
+    params: { deadRandom: 0, maze: 0, clusters: 0, segmentFail: 0, flicker: 0, globalFlicker: 0, variance: 0.1,
+      jitter: 0, motion: 'Hold', glow: 0.6 },
+  },
+};
+
+/* =====================================================================
+   ADD-ONS — layers that sit on top of ANY look (built-in or saved).
+   Each one only lists the settings it changes. In the Lab, the amount
+   slider blends from your look's value (0) to the add-on's value (1);
+   on/off settings (shapes, styles) switch over at 50%. Turn several on
+   and they stack top to bottom in this order.
+   To add one: copy a block, change the params, give it a new name.
+   ===================================================================== */
+const ADDONS = {
+  'Red xerox': {
+    ref: 'tumblr red crowd GIF — 3-tone red/black photocopy with boiling noise dither',
+    params: { mapAmount: 1, m0: '#0b0505', m1: '#5e1a10', m2: '#dc241b', m3: '#ff6d1c', mapLevels: 4, mapContrast: 1.6,
+      ditherStyle: 'Noise', dither: 0.9, focus: 0.7, bulbSize: 1.05, halo: 0.7, coreWhite: 0, glow: 0.35, grain: 0.2, choppy: 15 },
+  },
+  'Dot matrix': {
+    ref: 'Joanie Lemercier forest GIF — fine white dot grid, dim grey field, a bright highlight sweeping through',
+    params: { motion: 'Searchlight', colourScale: 1.8, colourNoise: 0.3, colourCount: 1, c0: '#f4f4f0', brightness: 1.3,
+      cols: 190, bulbShape: 'Square', bulbSize: 0.6, bulbSoft: 0.15, core: 0.5, coreWhite: 0.8, halo: 0.2, ghost: 0.12, ghostTint: 0,
+      d0: 1, d1: 1, d2: 1, d3: 1, t0: 0, t1: 0, t2: 0, t3: 0, wash: 0, glow: 0.5, speckle: 0.35, saturation: 1, focus: 0 },
+  },
+  'Melt': {
+    ref: 'grey room datamosh GIF — silver monochrome, pixels melting in swirls, halftone screen',
+    params: { mosh: 0.85, moshStyle: 'Flow', moshDecay: 0.97, moshMotion: 6, moshKeys: 1,
+      mapAmount: 1, m0: '#050606', m1: '#3b3f3d', m2: '#a2a6a2', m3: '#f0f2ec', mapLevels: 0, mapContrast: 1.3,
+      screen: 0.65, screenSize: 3.5, glow: 0.4 },
+  },
+  'Codec smear': {
+    ref: 'glitched flag GIF — horizontal streaks, stretched macroblocks, cyan/red chroma tearing',
+    params: { streak: 0.55, streakLen: 160, jpeg: 0.55, blockSize: 16, chroma: 0.65, mosh: 0.4, moshStyle: 'Blocks',
+      moshBlock: 24, moshMotion: 14, moshDecay: 0.92, rgbSplit: 3, tear: 0.12 },
+  },
+  'Inverted panel': {
+    ref: 'PEACE sign — whole board lit blue, dark plate round the words, letters lit in a second colour',
+    params: { field: 1, fieldColor: '#2148ff', plate: 2.5, moduleVar: 0.35, colourCount: 1, c0: '#3fb8ff', motion: 'Hold',
+      letterFill: 'Solid letters', bulbShape: 'Square', bulbSize: 0.86, bulbSoft: 0.15, core: 0.3, coreWhite: 0, halo: 0.25,
+      d0: 1, d1: 1, d2: 1, d3: 1, z0: 0, z1: 0, z2: 0, z3: 0, t0: 0, t1: 0, t2: 0, t3: 0, wash: 0,
+      deadRandom: 0, maze: 0, clusters: 0, glow: 0.6 },
+  },
+  'Memory corruption': {
+    ref: 'acid pixel-noise panels — blocks scrambled into random colours, chunks dropping out',
+    params: { scramble: 0.85, scrambleBlock: 4, bulbShape: 'Square', bulbSize: 0.72, bulbSoft: 0.1, core: 0.2, coreWhite: 0,
+      halo: 0, clusters: 0.45, clusterScale: 3, motion: 'Glitch blocks', glow: 0.35, ghost: 0, wash: 0 },
+  },
+  'Tunnel': {
+    ref: 'radial streak GIF — zooming echoes of the sign built from horizontal dashes',
+    params: { echo: 0.85, echoCount: 7, echoScale: 0.72, echoCycles: 1, bulbShape: 'Dash', bulbSize: 0.9, bulbSoft: 0.2,
+      chroma: 0.3, glow: 0.7 },
+  },
+  'Neon tubes': {
+    ref: 'Bottega Veneta neon — the logo redrawn as nested neon outlines, sections flickering out',
+    params: { renderStyle: 'Neon tubes', letterFill: 'Solid letters', tubes: 4, tubeGap: 20, tubeWidth: 4, tubeSide: 'Outside',
+      colourCount: 4, c0: '#f4f6ff', c1: '#ff2f7d', c2: '#8f45ff', c3: '#1fd2ff', brightness: 1.05, core: 0.6, coreWhite: 0.3, halo: 0.45,
+      segmentFail: 0.15, flicker: 0.08, deadRandom: 0.03, clusters: 0, glow: 0.75, glowRadius: 0.8, focus: 0 },
+  },
+};
+
+</script>
+<script id="ta-ui">
+/* =====================================================================
+   LAB UI — builds the controls from the engine SCHEMA, runs preview,
+   handles presets and exports. You rarely need to edit this file to
+   add looks: edit the SCHEMA (engine) or the LIBRARY instead.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const SCHEMA = TALedEngine.SCHEMA;
+  const $ = s => document.querySelector(s);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('taled.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('taled.' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  };
+
+  // ---------------- state ----------------
+  let params = Object.assign(TALedEngine.defaults(), store.get('params', {}));
+  let customLogo = store.get('customLogo', null);
+  let userPresets = store.get('userPresets', {});
+  let playing = true, t = 0, lastNow = performance.now(), lastFrameT = -1, busy = false;
+  let quality = store.get('quality', 0.5);
+  // add-on layers: { name: { on, amount } } — composed on top of params before reaching the engine
+  let layers = store.get('layers', {});
+  const SBK = {}; SCHEMA.forEach(s => (SBK[s.key] = s));
+  function lerpHex(a, b, t) {
+    const A = parseInt(String(a).slice(1), 16), B = parseInt(String(b).slice(1), 16);
+    const ch = sh => Math.round(((A >> sh) & 255) + ((((B >> sh) & 255) - ((A >> sh) & 255)) * t));
+    return '#' + [16, 8, 0].map(sh => ch(sh).toString(16).padStart(2, '0')).join('');
+  }
+  function activeLayers() { const o = {}; for (const n in ADDONS) { const L = layers[n]; if (L && L.on && L.amount > 0) o[n] = { on: true, amount: L.amount }; } return o; }
+  function composed(base, lay) {
+    base = base || params; lay = lay || layers;
+    const o = Object.assign({}, base);
+    for (const n in ADDONS) {
+      const L = lay[n]; if (!L || !L.on || !(L.amount > 0)) continue;
+      const t = Math.min(1, +L.amount);
+      for (const [k, v] of Object.entries(ADDONS[n].params)) {
+        const sc = SBK[k]; if (!sc || sc.keep) continue;
+        if (sc.type === 'range') o[k] = +o[k] + (v - +o[k]) * t;
+        else if (sc.type === 'color') o[k] = lerpHex(o[k], v, t);
+        else if (t >= 0.5) o[k] = v;
+      }
+    }
+    return o;
+  }
+  let previewBg = store.get('previewBg', 'checker');
+
+  const canvas = $('#cv');
+  let engine, engineError = null;
+  try { engine = new TALedEngine(canvas, composed()); }
+  catch (e) {
+    // Keep the whole UI (and saved presets) working even where WebGL can't run.
+    engineError = e; console.error(e);
+    const T0 = { loop: 4, phase: 0, loopFrames: 1, tick: 0, intro: 1 };
+    engine = { canvas, params, aspect: 0.6, setParams() {}, async setLogo() {}, setSize() {}, reset() {},
+      introLength() { return 0; }, timing() { return T0; }, renderAt() { return T0; } };
+    const msg = /WebGL2/.test(e.message)
+      ? 'This viewer can’t run the LED renderer (no WebGL2).\nOpen the TA LED Sign Lab link in Chrome, Safari or the Claude app instead. Your presets are still here.'
+      : 'The renderer hit an error:\n' + e.message.slice(0, 600);
+    $('#viewport').innerHTML = '<div class="err"></div>'; $('#viewport .err').textContent = msg;
+  }
+
+  // ---------------- logo ----------------
+  function logoSource() {
+    if (params.layout === 'Custom upload' && customLogo) return { src: customLogo, opts: {} };
+    const vb = TALedEngine.LOGO_VIEWBOXES[params.layout] || TALedEngine.LOGO_VIEWBOXES['Full lockup'];
+    return { src: TA_LOGO_SVG, opts: { viewBox: vb } };
+  }
+  async function loadLogo() {
+    const { src, opts } = logoSource();
+    await engine.setLogo(src, opts);
+    sizePreview();
+  }
+
+  function sizePreview() {
+    engine.setSize(Math.round(+params.width * quality));
+    fitCanvas();
+  }
+  function fitCanvas() {
+    const vp = $('#viewport'); const pad = 48;
+    const aw = vp.clientWidth - pad, ah = vp.clientHeight - pad;
+    const asp = engine.aspect;
+    let w = aw, h = aw * asp;
+    if (h > ah) { h = ah; w = ah / asp; }
+    canvas.style.width = Math.max(10, w) + 'px';
+    canvas.style.height = Math.max(10, h) + 'px';
+  }
+  window.addEventListener('resize', fitCanvas);
+
+  // ---------------- controls ----------------
+  const inputs = {};
+  function fmt(s, v) {
+    if (s.step >= 1) return String(Math.round(v));
+    const dec = String(s.step).split('.')[1]?.length || 2;
+    return (+v).toFixed(Math.min(3, dec));
+  }
+
+  function buildControls() {
+    const root = $('#groups'); root.innerHTML = '';
+    const groups = {};
+    const openState = store.get('open', { Logo: false, Grid: true, Colour: true, Bands: false, Decay: true, Motion: true, Crunch: true, Datamosh: false, Sign: false, Camera: false, Glow: false, Output: false });
+    SCHEMA.forEach(s => {
+      if (!groups[s.group]) {
+        const det = document.createElement('details');
+        det.className = 'grp'; det.open = openState[s.group] !== false;
+        det.innerHTML = '<summary><span>' + s.group + '</span><i></i></summary><div class="rows"></div>';
+        det.addEventListener('toggle', () => { openState[s.group] = det.open; store.set('open', openState); });
+        root.appendChild(det);
+        groups[s.group] = det.querySelector('.rows');
+        if (s.group === 'Colour') groups[s.group].appendChild(paletteRow());
+        if (s.group === 'Logo') groups[s.group].appendChild(uploadRow());
+      }
+      groups[s.group].appendChild(controlRow(s));
+    });
+  }
+
+  function controlRow(s) {
+    const row = document.createElement('div'); row.className = 'row row-' + s.type;
+    const label = document.createElement('label'); label.textContent = s.label;
+    label.title = (s.hint ? s.hint + '\n' : '') + 'Double-click to reset';
+    label.addEventListener('dblclick', () => setParam(s.key, s.def, true));
+    row.appendChild(label);
+    let el, out;
+    if (s.type === 'range') {
+      el = document.createElement('input'); el.type = 'range';
+      el.min = s.min; el.max = s.max; el.step = s.step; el.value = params[s.key];
+      out = document.createElement('input'); out.type = 'number'; out.className = 'num';
+      out.min = s.min; out.max = s.max; out.step = s.step; out.value = fmt(s, params[s.key]);
+      el.addEventListener('input', () => { out.value = fmt(s, el.value); setParam(s.key, +el.value); });
+      out.addEventListener('change', () => setParam(s.key, Math.min(s.max, Math.max(s.min, +out.value)), true));
+      row.appendChild(el); row.appendChild(out);
+    } else if (s.type === 'select') {
+      el = document.createElement('select');
+      s.options.forEach(o => { const op = document.createElement('option'); op.value = op.textContent = o; el.appendChild(op); });
+      el.value = params[s.key];
+      el.addEventListener('change', () => setParam(s.key, el.value));
+      row.appendChild(el);
+    } else if (s.type === 'bool') {
+      el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!params[s.key];
+      el.addEventListener('change', () => setParam(s.key, el.checked));
+      const sw = document.createElement('span'); sw.className = 'switch'; sw.appendChild(el); sw.appendChild(document.createElement('b'));
+      row.appendChild(sw);
+    } else if (s.type === 'color') {
+      el = document.createElement('input'); el.type = 'color'; el.value = params[s.key];
+      out = document.createElement('input'); out.type = 'text'; out.className = 'hex'; out.value = params[s.key];
+      el.addEventListener('input', () => { out.value = el.value; setParam(s.key, el.value); });
+      out.addEventListener('change', () => { if (/^#?[0-9a-f]{6}$/i.test(out.value)) setParam(s.key, '#' + out.value.replace('#', ''), true); });
+      row.appendChild(el); row.appendChild(out);
+    }
+    if (s.hint) row.title = s.hint;
+    inputs[s.key] = { s, el, out };
+    return row;
+  }
+
+  function paletteRow() {
+    const row = document.createElement('div'); row.className = 'row row-select';
+    row.innerHTML = '<label>Palette</label>';
+    const sel = document.createElement('select'); sel.id = 'paletteSel';
+    sel.innerHTML = '<option value="">— pick to load —</option>' + Object.keys(PALETTES).map(n => '<option>' + n + '</option>').join('');
+    sel.addEventListener('change', () => { if (sel.value) applyPalette(sel.value); sel.value = ''; });
+    row.appendChild(sel);
+    return row;
+  }
+
+  function uploadRow() {
+    const row = document.createElement('div'); row.className = 'row row-btn';
+    row.innerHTML = '<label>Custom logo</label><button class="btn small" id="uploadBtn">Upload SVG / PNG</button><input type="file" id="uploadIn" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp" hidden>';
+    row.querySelector('#uploadBtn').addEventListener('click', () => row.querySelector('#uploadIn').click());
+    row.querySelector('#uploadIn').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const isSvg = f.type.includes('svg') || f.name.toLowerCase().endsWith('.svg');
+      customLogo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); isSvg ? r.readAsText(f) : r.readAsDataURL(f); });
+      store.set('customLogo', customLogo);
+      setParam('layout', 'Custom upload', true);
+      toast('Logo loaded: ' + f.name);
+    });
+    return row;
+  }
+
+  function syncInputs() {
+    for (const k in inputs) {
+      const { s, el, out } = inputs[k]; const v = params[k];
+      if (s.type === 'bool') el.checked = !!v;
+      else el.value = v;
+      if (out) out.value = s.type === 'range' ? fmt(s, v) : v;
+    }
+  }
+
+  let saveTimer;
+  function setParam(k, v, sync) {
+    params[k] = v;
+    syncEngine();
+    if (k === 'layout') loadLogo();
+    if (k === 'padding' || k === 'width') sizePreview();
+    if (k === 'intro' || k === 'introLength' || k === 'loop') restart();
+    if (sync) syncInputs();
+    clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set('params', params), 250);
+    markDirty();
+  }
+  function setMany(obj) {
+    const layoutChanged = obj.layout && obj.layout !== params.layout;
+    Object.assign(params, obj); syncEngine();
+    syncInputs(); store.set('params', params);
+    if (layoutChanged) loadLogo(); else sizePreview();
+    restart(true);
+  }
+
+  function syncEngine() { engine.setParams(composed()); markOverrides(); }
+
+  // ---------------- layers (add-ons) UI ----------------
+  const layerEls = {};
+  function buildLayers() {
+    const root = $('#layers'); if (!root) return;
+    root.innerHTML = '<div class="lhead"><h4>Add-on layers</h4><span class="lbtns"><button class="btn small ghost" id="lClear" title="Turn every layer off">Clear</button><button class="btn small" id="lBake" title="Merge the active layers into the look\'s own sliders, then turn them off">Bake in</button></span></div>' +
+      '<div class="note">Stack these on any look — built-in or saved. Amount blends from your look (0) to the add-on (1). Settings a layer is changing get a pink dot below.</div><div class="lrows"></div>';
+    const rows = root.querySelector('.lrows');
+    Object.keys(ADDONS).forEach(n => {
+      const L0 = () => layers[n] || (layers[n] = { on: false, amount: 1 });   // always the live object (looks can swap it)
+      L0();
+      const row = document.createElement('div'); row.className = 'lrow'; row.title = ADDONS[n].ref || '';
+      row.innerHTML = '<label class="lchip"><input type="checkbox"><span></span></label><input type="range" min="0" max="1" step="0.01"><input type="number" class="num" min="0" max="100" step="1">';
+      row.querySelector('span').textContent = n;
+      const cb = row.querySelector('input[type=checkbox]'), sl = row.querySelector('input[type=range]'), nm = row.querySelector('input[type=number]');
+      const set = (patch) => { Object.assign(L0(), patch); paint(); store.set('layers', layers); syncEngine(); markDirty(); };
+      const paint = () => { const L = L0(); cb.checked = !!L.on; sl.value = L.amount; nm.value = Math.round(L.amount * 100); row.classList.toggle('on', !!L.on); };
+      cb.addEventListener('change', () => set({ on: cb.checked }));
+      sl.addEventListener('input', () => set({ amount: +sl.value, on: true }));
+      nm.addEventListener('change', () => set({ amount: Math.max(0, Math.min(1, +nm.value / 100)), on: true }));
+      layerEls[n] = paint; paint();
+      rows.appendChild(row);
+    });
+    root.querySelector('#lClear').addEventListener('click', () => { for (const n in layers) layers[n].on = false; refreshLayers(); toast('Layers cleared'); });
+    root.querySelector('#lBake').addEventListener('click', () => {
+      const act = Object.keys(activeLayers()); if (!act.length) { toast('No layers on'); return; }
+      const c = composed(); for (const n in layers) layers[n].on = false;
+      store.set('layers', layers); Object.values(layerEls).forEach(f => f());
+      setMany(c); toast('Baked ' + act.join(' + ') + ' into the sliders');
+    });
+  }
+  function refreshLayers() { Object.values(layerEls).forEach(f => f()); store.set('layers', layers); syncEngine(); }
+  function markOverrides() {
+    const by = {};
+    for (const n in activeLayers()) for (const k in ADDONS[n].params) (by[k] = by[k] || []).push(n);
+    for (const k in inputs) {
+      const row = inputs[k].el.closest('.row'); if (!row) continue;
+      row.classList.toggle('ovr', !!by[k]);
+      row.dataset.ovr = by[k] ? 'Layer: ' + by[k].join(' + ') : '';
+    }
+    const n = Object.keys(activeLayers()).length, b = $('#layerBadge');
+    if (b) { b.textContent = n ? n + ' layer' + (n > 1 ? 's' : '') : ''; b.hidden = !n; }
+  }
+
+  // ---------------- presets ----------------
+  function keepKeys() { const o = {}; SCHEMA.filter(s => s.keep).forEach(s => (o[s.key] = params[s.key])); return o; }
+  function applyPalette(name) {
+    const p = PALETTES[name]; if (!p) return;
+    const o = { colourCount: p.count }; p.colors.forEach((c, i) => (o['c' + i] = c));
+    setMany(o);
+  }
+  function applyPreset(name) {
+    const pr = userPresets[name] || PRESETS[name]; if (!pr) return;
+    const o = Object.assign(TALedEngine.defaults(), keepKeys());
+    if (pr.palette && PALETTES[pr.palette]) { const p = PALETTES[pr.palette]; o.colourCount = p.count; p.colors.forEach((c, i) => (o['c' + i] = c)); }
+    Object.assign(o, pr.params || {});
+    Object.assign(o, keepKeys());
+    if (pr.layers) {
+      for (const n in layers) layers[n].on = false;
+      for (const n in pr.layers) if (ADDONS[n]) layers[n] = { on: true, amount: +pr.layers[n].amount || 1 };
+      Object.values(layerEls).forEach(f => f()); store.set('layers', layers);
+    }
+    setMany(o);
+    $('#presetSel').value = name; store.set('preset', name);
+    $('#presetSel').classList.remove('dirty');
+  }
+  function markDirty() { $('#presetSel').classList.add('dirty'); }
+  function fillPresetSelect() {
+    const sel = $('#presetSel'), cur = sel.value;
+    sel.innerHTML = '<optgroup label="Styles">' + Object.keys(PRESETS).map(n => '<option>' + n + '</option>').join('') + '</optgroup>' +
+      (Object.keys(userPresets).length ? '<optgroup label="Saved">' + Object.keys(userPresets).map(n => '<option>' + n + '</option>').join('') + '</optgroup>' : '');
+    sel.value = cur && (PRESETS[cur] || userPresets[cur]) ? cur : store.get('preset', 'Hotel sign');
+  }
+
+  // ----- preset sync: saved looks follow your account (claude.ai db), localStorage is the fallback -----
+  // Each preset carries `saved` (ms); deletions are tombstones {name: ms}. Newest event wins per name.
+  let presetDoc = null, syncChain = Promise.resolve();
+  let deleted = (() => { const d = store.get('deletedPresets', {}); return Array.isArray(d) ? {} : d; })();
+  function pushPresets() {
+    store.set('userPresets', userPresets); store.set('deletedPresets', deleted);
+    if (!presetDoc) return;
+    const body = { presets: userPresets, deleted, updated: Date.now() };
+    syncChain = syncChain.then(() => presetDoc.set(body)).catch(e => { console.warn('preset sync', e); toast('Couldn’t sync presets to your account — they’re still saved in this browser'); });
+  }
+  function mergePresets(rP, rD) {
+    const out = {}, dels = {};
+    const names = new Set([...Object.keys(userPresets), ...Object.keys(rP), ...Object.keys(deleted), ...Object.keys(rD)]);
+    names.forEach(n => {
+      const L = userPresets[n], R = rP[n];
+      const P = !L ? R : !R ? L : ((R.saved || 0) > (L.saved || 0) ? R : L);
+      const D = Math.max(deleted[n] || 0, rD[n] || 0);
+      if (P && (P.saved || 0) >= D) out[n] = P; else if (D) dels[n] = D;
+    });
+    return { out, dels };
+  }
+  async function initSync() {
+    try {
+      if (!(window.claude && typeof window.claude.use === 'function')) return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const uid = await user.id(); if (!uid) return;
+      const ref = db.doc('data/users/' + uid + '/presets');
+      const snap = await ref.get();
+      const remote = snap.exists ? (snap.data() || {}) : {};
+      const rP = remote.presets || {}, rD = remote.deleted || {};
+      const localCount = Object.keys(userPresets).length;
+      const { out, dels } = mergePresets(rP, rD);
+      userPresets = out; deleted = dels; presetDoc = ref;
+      store.set('userPresets', userPresets); store.set('deletedPresets', deleted);
+      fillPresetSelect();
+      if (JSON.stringify({ p: rP, d: rD }) !== JSON.stringify({ p: out, d: dels })) pushPresets();
+      const n = Object.keys(out).length;
+      if (n) toast(n + ' saved preset' + (n > 1 ? 's' : '') + ' synced to your account' + (localCount ? '' : ' and loaded here'));
+    } catch (e) { console.warn('preset sync unavailable', e); }
+  }
+  function lookParams() { const o = {}; SCHEMA.filter(s => !s.keep).forEach(s => (o[s.key] = params[s.key])); return o; }
+  function savePreset() {
+    const name = ($('#presetName').value || '').trim(); if (!name) { $('#presetName').focus(); return; }
+    const lay = activeLayers();
+    userPresets[name] = Object.assign({ params: lookParams(), saved: Date.now() }, Object.keys(lay).length ? { layers: lay } : {}); delete deleted[name]; pushPresets();
+    fillPresetSelect(); $('#presetSel').value = name; store.set('preset', name);
+    $('#presetSel').classList.remove('dirty');
+    $('#saveRow').hidden = true; $('#presetName').value = '';
+    toast('Saved preset "' + name + '"' + (presetDoc ? ' — synced to your account' : ' (in this browser — use Save settings to keep a copy)'));
+  }
+  function deletePreset() {
+    const n = $('#presetSel').value;
+    if (!userPresets[n]) { toast('Built-in styles live in the LIBRARY section of the file'); return; }
+    delete userPresets[n]; deleted[n] = Date.now(); pushPresets();
+    fillPresetSelect(); toast('Deleted "' + n + '"');
+  }
+
+  // ---------------- randomise ----------------
+  const NO_MUTATE = new Set(['layout', 'width', 'fps', 'bgOn', 'bg', 'padding', 'loop', 'intro', 'introLength', 'moshKeys', 'letterFill', 'panelColor', 'driftStyle']);
+  function mutate(amount) {
+    const o = {};
+    SCHEMA.forEach(s => {
+      if (NO_MUTATE.has(s.key)) return;
+      const v = params[s.key];
+      if (s.type === 'range') {
+        if (s.key === 'seed') { o.seed = Math.floor(Math.random() * 1000); return; }
+        if (Math.random() > 0.35 + amount * 0.5) return;
+        let nv = +v + (Math.random() - 0.5) * (s.max - s.min) * amount;
+        // crunch stays mostly off unless chaos
+        if (['Crunch', 'Datamosh', 'Sign', 'Camera'].includes(s.group) && amount < 0.5 && +v === 0 && Math.random() > 0.15) return;
+        nv = Math.min(s.max, Math.max(s.min, Math.round(nv / s.step) * s.step));
+        o[s.key] = +nv.toFixed(4);
+      } else if (s.type === 'select' && Math.random() < amount * 0.5) {
+        o[s.key] = s.options[Math.floor(Math.random() * s.options.length)];
+      } else if (s.type === 'color' && amount >= 0.5 && Math.random() < 0.3) {
+        const pals = Object.values(PALETTES); const p = pals[Math.floor(Math.random() * pals.length)];
+        p.colors.forEach((c, i) => (o['c' + i] = c)); o.colourCount = p.count;
+      }
+    });
+    if (o.cols && o.cols < 60) o.cols = 60 + Math.round(Math.random() * 80);
+    if (o.threshold && o.threshold > 0.7) o.threshold = 0.35;
+    setMany(o);
+  }
+
+  // ---------------- playback ----------------
+  function restart(keepTime) {
+    engine.reset();
+    if (!keepTime) t = 0;
+    lastFrameT = -1;
+  }
+  function frameLoop(now) {
+    requestAnimationFrame(frameLoop);
+    const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
+    if (busy) return;
+    if (playing) t += dt;
+    const fps = +params.fps;
+    const ft = Math.floor(t * fps) / fps;
+    if (ft === lastFrameT && playing) return;
+    lastFrameT = ft;
+    const T = engine.renderAt(ft);
+    updateTimeline(ft, T);
+  }
+  function updateTimeline(ft, T) {
+    const intro = engine.introLength();
+    const total = intro + T.loop;
+    let pos;
+    if (ft < intro) { pos = ft / total; $('#tlabel').textContent = 'INTRO ' + ft.toFixed(1) + 's'; }
+    else { pos = (intro + T.phase * T.loop) / total; $('#tlabel').textContent = 'LOOP ' + (T.phase * T.loop).toFixed(1) + ' / ' + T.loop.toFixed(1) + 's'; }
+    $('#tfill').style.width = (pos * 100).toFixed(2) + '%';
+    $('#tintro').style.width = (intro / total * 100).toFixed(2) + '%';
+  }
+
+  // ---------------- exports ----------------
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Hosted on claude.ai the page saves through the "downloads" capability;
+  // opened as a local file it falls back to a normal browser download.
+  let dlNs = null, dlTried = false;
+  async function downloadsNs() {
+    if (dlNs || dlTried) return dlNs;
+    dlTried = true;
+    try { if (window.claude && typeof window.claude.use === 'function') dlNs = await window.claude.use('downloads'); } catch (e) { dlNs = null; }
+    return dlNs;
+  }
+  downloadsNs();
+  async function download(blob, name) {
+    const ns = await downloadsNs();
+    if (ns) {
+      try { await ns.save({ filename: name, data: blob }); return true; }
+      catch (e) { toast(e && e.code === 'declined' ? 'Save cancelled' : 'Could not save ' + name + (e && e.message ? ': ' + e.message : '')); return false; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return true;
+  }
+  function stamp() { const d = new Date(); return d.toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); }
+  function progress(on, text, frac) {
+    $('#overlay').hidden = !on;
+    if (text) $('#otext').textContent = text;
+    if (frac != null) $('#obar i').style.width = (frac * 100).toFixed(1) + '%';
+  }
+  let cancelled = false;
+  $('#ocancel').addEventListener('click', () => { cancelled = true; });
+
+  async function withExportSize(fn) {
+    busy = true; cancelled = false;
+    engine.setSize(+params.width);
+    try { return await fn(); }
+    finally { busy = false; progress(false); sizePreview(); restart(true); }
+  }
+
+  function pickMime() {
+    const opts = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  }
+
+  // Records one clip at the current settings. mode 'loop' = one seamless loop (after a warm-up loop),
+  // 'intro' = intro + two loops. Returns { blob, ext } or null if cancelled.
+  async function recordClip(mode, label) {
+    const mime = pickMime();
+    const fps = +params.fps, T0 = engine.timing(0);
+    const intro = engine.introLength();
+    const loopFrames = T0.loopFrames;
+    const introFrames = Math.round(intro * fps);
+    const tag = label ? label + ' — ' : '';
+    engine.reset();
+    let start = 0, count;
+    if (mode === 'loop') {
+      // warm up one loop so datamosh history matches a real playthrough
+      for (let i = 0; i < loopFrames; i++) {
+        if (cancelled) return null;
+        engine.renderAt(intro + i / fps);
+        if (i % 10 === 0) { progress(true, tag + 'warming up loop…', i / loopFrames * 0.2); await sleep(0); }
+      }
+      start = introFrames + loopFrames; count = loopFrames;
+    } else { start = 0; count = introFrames + loopFrames * 2; }
+    engine.renderAt(start / fps);
+    const stream = canvas.captureStream(0);
+    const track = stream.getVideoTracks()[0];
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(+params.width * 9000) });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => (rec.onstop = r));
+    rec.start(); await sleep(120);
+    const frameMs = 1000 / fps; let next = performance.now();
+    for (let i = 0; i < count; i++) {
+      if (cancelled) break;
+      engine.renderAt((start + i) / fps);
+      track.requestFrame ? track.requestFrame() : stream.requestFrame && stream.requestFrame();
+      progress(true, tag + 'recording ' + (mode === 'loop' ? 'loop' : 'intro + loop') + ' — frame ' + (i + 1) + ' / ' + count, 0.2 + 0.8 * (i + 1) / count);
+      next += frameMs; const wait = next - performance.now(); if (wait > 0) await sleep(wait);
+    }
+    await sleep(frameMs * 2);
+    rec.stop(); await done;
+    track.stop();
+    if (cancelled) return null;
+    return { blob: new Blob(chunks, { type: mime.split(';')[0] }), ext: mime.includes('mp4') ? 'mp4' : 'webm' };
+  }
+
+  async function exportVideo(mode) {
+    if (!pickMime()) { toast('This browser cannot record video. Use PNG frames instead.'); return; }
+    await withExportSize(async () => {
+      const r = await recordClip(mode);
+      if (!r) { toast('Export cancelled'); return; }
+      download(r.blob, 'TA-LED-' + (mode === 'loop' ? 'loop' : 'intro-loop') + '-' + stamp() + '.' + r.ext);
+      toast('Video saved. ' + (params.bgOn ? '' : 'Transparent WebM plays in Chrome/Firefox — for Safari see the PNG-frames route.'));
+    });
+  }
+
+  // Records every saved look (seamless loop + intro version) into one zip.
+  // Pick which saved looks to export. Pre-ticks looks saved since the last bulk export.
+  function pickLooks() {
+    return new Promise(res => {
+      const names = Object.keys(userPresets);
+      const last = store.get('lastBulkExport', 1794970400000);
+      const dlg = $('#help'), body = $('#helpBody');
+      body.innerHTML = '<h3>Export saved looks</h3><div class="pick"></div><div class="pickbar"><button class="btn small" data-a="new">New since last export</button><button class="btn small" data-a="all">All</button><button class="btn small" data-a="none">None</button><span class="pickn"></span><button class="btn hot" data-a="go">Export</button></div>';
+      const box = body.querySelector('.pick'), cnt = body.querySelector('.pickn');
+      names.forEach(n => {
+        const p = userPresets[n], isNew = (p.saved || 0) > last;
+        const lay = p.layers ? Object.keys(p.layers).join(' + ') : '';
+        const l = document.createElement('label'); l.className = 'pickrow';
+        l.innerHTML = '<input type="checkbox"><b></b><i></i>';
+        l.querySelector('input').checked = isNew; l.querySelector('input').value = n;
+        l.querySelector('b').textContent = n; l.querySelector('i').textContent = (lay ? '+ ' + lay : '') + (isNew ? '  · new' : '');
+        box.appendChild(l);
+      });
+      const boxes = () => [...box.querySelectorAll('input')];
+      const upd = () => (cnt.textContent = boxes().filter(b => b.checked).length + ' selected');
+      box.addEventListener('change', upd); upd();
+      let done = false;
+      const finish = v => { if (done) return; done = true; dlg.close(); res(v); };
+      body.querySelector('.pickbar').addEventListener('click', e => {
+        const a = e.target.dataset.a; if (!a) return;
+        if (a === 'all') boxes().forEach(b => (b.checked = true));
+        if (a === 'none') boxes().forEach(b => (b.checked = false));
+        if (a === 'new') boxes().forEach(b => (b.checked = (userPresets[b.value].saved || 0) > last));
+        if (a === 'go') finish(boxes().filter(b => b.checked).map(b => b.value));
+        upd();
+      });
+      dlg.addEventListener('close', () => finish(null), { once: true });
+      dlg.showModal();
+    });
+  }
+
+  async function exportAllSaved(only) {
+    if (!Object.keys(userPresets).length) { toast('No saved looks yet — use "Save look" first'); return; }
+    const names = Array.isArray(only) ? only : await pickLooks();
+    if (!names || !names.length) return;
+    if (!pickMime()) { toast('This browser cannot record video.'); return; }
+    const original = Object.assign({}, params), origSel = $('#presetSel').value, origLayers = JSON.parse(JSON.stringify(layers));
+    const zip = new ZipWriter(), enc = new TextEncoder();
+    let done = 0;
+    busy = true; cancelled = false;
+    try {
+      for (let k = 0; k < names.length && !cancelled; k++) {
+        const n = names[k];
+        applyPreset(n);
+        await engine.whenReady();
+        busy = true;
+        engine.setSize(+params.width);
+        const tag = '[' + (k + 1) + '/' + names.length + '] ' + n;
+        const a = await recordClip('loop', tag); if (!a) break;
+        const b = await recordClip('intro', tag); if (!b) break;
+        const safe = n.replace(/[^\w.-]+/g, '_');
+        zip.add(safe + '/TA-LED-' + safe + '-loop.' + a.ext, new Uint8Array(await a.blob.arrayBuffer()));
+        zip.add(safe + '/TA-LED-' + safe + '-intro-loop.' + b.ext, new Uint8Array(await b.blob.arrayBuffer()));
+        zip.add(safe + '/settings.json', enc.encode(JSON.stringify({ app: 'ta-led-lab', version: 1, params, layers: activeLayers() }, null, 2)));
+        done++;
+      }
+    } finally {
+      busy = false; progress(false);
+      layers = origLayers; Object.keys(layerEls).forEach(n => { if (!layers[n]) layers[n] = { on: false, amount: 1 }; });
+      buildLayers(); store.set('layers', layers);
+      setMany(original); fillPresetSelect(); $('#presetSel').value = origSel;
+    }
+    if (cancelled) { toast('Export cancelled'); return; }
+    zip.add('README.txt', enc.encode('TA LED Sign — saved looks\n\nEach folder has:\n  *-loop.webm        one seamless loop (transparent, loops forever)\n  *-intro-loop.webm  flicker-on intro, then the loop twice (transparent)\n  settings.json      load it back into the Lab with "Load settings"\n\nTransparent WebM plays in Chrome, Firefox and Edge. For Safari or editing apps, use "PNG frames" in the Lab for that look.\n'));
+    if (await download(zip.blob(), 'TA-LED-saved-looks-' + stamp() + '.zip')) { store.set('lastBulkExport', Date.now()); toast('Exported ' + done + ' saved looks.'); }
+  }
+
+  async function exportPngs() {
+    await withExportSize(async () => {
+      const fps = +params.fps, intro = engine.introLength(), loopFrames = engine.timing(0).loopFrames;
+      const introFrames = Math.round(intro * fps);
+      engine.reset();
+      for (let i = 0; i < loopFrames; i++) { if (cancelled) return; engine.renderAt(intro + i / fps); if (i % 10 === 0) { progress(true, 'Warming up loop…', 0.1 * i / loopFrames); await sleep(0); } }
+      const zip = new ZipWriter();
+      const all = $('#pngIntro').checked;
+      const frames = all ? introFrames + loopFrames : loopFrames;
+      let start = all ? 0 : introFrames + loopFrames;
+      if (all) engine.reset();
+      for (let i = 0; i < frames; i++) {
+        if (cancelled) { toast('Export cancelled'); return; }
+        engine.renderAt((start + i) / fps);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        zip.add('frames/ta_led_' + String(i).padStart(4, '0') + '.png', new Uint8Array(await blob.arrayBuffer()));
+        progress(true, 'Rendering PNG ' + (i + 1) + ' / ' + frames, 0.1 + 0.85 * (i + 1) / frames);
+      }
+      zip.add('HOW-TO-ENCODE.txt', new TextEncoder().encode(ENCODE_NOTES(fps, all, introFrames)));
+      zip.add('settings.json', new TextEncoder().encode(JSON.stringify(settingsBundle(), null, 2)));
+      progress(true, 'Zipping…', 0.98); await sleep(0);
+      download(zip.blob(), 'TA-LED-frames-' + stamp() + '.zip');
+      toast('PNG frames saved (' + frames + ' frames).');
+    });
+  }
+
+  const ENCODE_NOTES = (fps, all, introFrames) => `TA LED SIGN — PNG frame sequence (transparent)
+${all ? 'Frames 0–' + (introFrames - 1) + ' are the intro; the rest is one seamless loop.' : 'One seamless loop.'}
+Frame rate: ${fps} fps
+
+Transparent WebM (Chrome, Firefox, Edge):
+  ffmpeg -framerate ${fps} -i frames/ta_led_%04d.png -c:v libvpx-vp9 -pix_fmt yuva420p -b:v 0 -crf 28 -row-mt 1 ta-led.webm
+
+Transparent HEVC for Safari (run on a Mac):
+  ffmpeg -framerate ${fps} -i frames/ta_led_%04d.png -c:v hevc_videotoolbox -alpha_quality 0.9 -allow_sw 1 -tag:v hvc1 -b:v 6M ta-led.mov
+
+ProRes 4444 with alpha (for AE / Premiere / Resolve):
+  ffmpeg -framerate ${fps} -i frames/ta_led_%04d.png -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le ta-led.mov
+
+On the site, offer both so every browser gets transparency:
+  <video autoplay muted loop playsinline>
+    <source src="ta-led.mov" type='video/mp4; codecs="hvc1"'>
+    <source src="ta-led.webm" type="video/webm">
+  </video>
+`;
+
+  async function exportStill() {
+    await withExportSize(async () => {
+      engine.reset(); const intro = engine.introLength();
+      const fps = +params.fps, tt = intro + (Math.floor((t > intro ? t - intro : 0) * fps) / fps) % (+params.loop);
+      for (let i = 0; i < 6; i++) engine.renderAt(tt - (5 - i) / fps);
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+      download(blob, 'TA-LED-still-' + stamp() + '.png');
+    });
+  }
+
+  function settingsBundle() { return { app: 'ta-led-lab', version: 1, params, layers: activeLayers(), userPresets, customLogo: params.layout === 'Custom upload' ? customLogo : undefined }; }
+  function exportSettings() { download(new Blob([JSON.stringify(settingsBundle(), null, 2)], { type: 'application/json' }), 'TA-LED-settings-' + stamp() + '.json'); }
+  function importSettings(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const j = JSON.parse(r.result);
+        if (j.customLogo) { customLogo = j.customLogo; store.set('customLogo', customLogo); }
+        if (j.userPresets) { const now = Date.now(); for (const k in j.userPresets) { userPresets[k] = Object.assign({}, j.userPresets[k], { saved: now }); delete deleted[k]; } pushPresets(); fillPresetSelect(); }
+        if (j.layers) { for (const n in layers) layers[n].on = false; for (const n in j.layers) if (ADDONS[n]) layers[n] = { on: true, amount: +j.layers[n].amount || 1 }; Object.values(layerEls).forEach(f => f()); store.set('layers', layers); }
+        if (j.params) setMany(Object.assign(TALedEngine.defaults(), j.params));
+        toast('Settings loaded');
+      } catch (e) { toast('That file is not a TA LED settings file'); }
+    };
+    r.readAsText(file);
+  }
+  function copyPresetCode() {
+    const d = TALedEngine.defaults(), lp = lookParams(), diff = {};
+    for (const k in lp) if (lp[k] !== d[k]) diff[k] = lp[k];
+    const name = $('#presetSel').value || 'My look';
+    const lay = activeLayers();
+    const code = `  '${name.replace(/'/g, "\\'")} copy': {\n    params: ${JSON.stringify(diff).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', ')},\n` +
+      (Object.keys(lay).length ? `    layers: ${JSON.stringify(lay)},\n` : '') + `  },\n`;
+    navigator.clipboard?.writeText(code).then(() => toast('Preset code copied — paste it into PRESETS in the LIBRARY section'), () => showCode(code));
+    if (!navigator.clipboard) showCode(code);
+  }
+  function showCode(code) { $('#helpBody').innerHTML = '<h3>Preset code</h3><pre>' + code.replace(/</g, '&lt;') + '</pre>'; $('#help').showModal(); }
+
+  // ----- live embed -----
+  function embedJs() {
+    const src = logoSource();
+    const engineSrc = document.getElementById('ta-engine').textContent;
+    const cfg = { params: composed(), logo: src.opts, maxWidth: 2400 };
+    return `/*! TA LED Sign — live embed. Generated ${new Date().toISOString().slice(0, 10)} by TA LED Lab.
+ *
+ *  <script src="ta-led-sign.js" defer><\/script>
+ *  <ta-led-sign style="width:min(90vw,1200px)"></ta-led-sign>
+ *
+ *  Attributes:  intro="off"       skip the flicker-on intro
+ *               paused            start paused (call el.play())
+ *  JS:          el.engine.setParams({ cols: 200 })   live tweaks
+ *               el.replay()  el.play()  el.pause()
+ *  Transparent background. Pauses when scrolled off-screen and
+ *  shows a still frame for people with "reduce motion" turned on.
+ */
+(function () {
+${engineSrc}
+const CONFIG = ${JSON.stringify(cfg)};
+const LOGO = ${JSON.stringify(src.src)};
+class TALedSign extends HTMLElement {
+  connectedCallback() {
+    if (this._c) return;
+    if (!this.style.display) this.style.display = 'block';
+    const c = this._c = document.createElement('canvas');
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', this.getAttribute('aria-label') || 'Travel Agency');
+    c.style.cssText = 'display:block;width:100%;height:auto;';
+    this.appendChild(c);
+    const p = Object.assign({}, CONFIG.params);
+    if (this.getAttribute('intro') === 'off') p.intro = false;
+    try { this.engine = new TALedEngine(c, p); } catch (e) { console.warn('[ta-led-sign]', e); return; }
+    this._visible = true; this._playing = !this.hasAttribute('paused');
+    this._reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.engine.setLogo(LOGO, CONFIG.logo).then(() => { this._resize(); this._t0 = performance.now(); this._loop(); });
+    this._ro = new ResizeObserver(() => this._resize()); this._ro.observe(this);
+    this._io = new IntersectionObserver(es => { this._visible = es[0].isIntersecting; }); this._io.observe(this);
+  }
+  _resize() {
+    if (!this.engine) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.min(CONFIG.maxWidth, Math.max(120, Math.round(this.clientWidth * dpr)));
+    this._c.style.aspectRatio = '1 / ' + this.engine.aspect;
+    this.engine.setSize(w); this._last = -1;
+    if (this._reduce || !this._playing) this._still();
+  }
+  _still() { const e = this.engine; e.reset(); const t = e.introLength() + 0.37 * e.params.loop; for (let i = 5; i >= 0; i--) e.renderAt(t - i / 30); }
+  _loop() {
+    if (this._reduce) { this._still(); return; }
+    const fps = +this.engine.params.fps || 30;
+    const tick = now => {
+      this._raf = requestAnimationFrame(tick);
+      if (!this._visible || !this._playing) { this._t0 += 16.7; return; }
+      const f = Math.floor((now - this._t0) / 1000 * fps);
+      if (f === this._last) return; this._last = f;
+      this.engine.renderAt(f / fps);
+    };
+    this._raf = requestAnimationFrame(tick);
+  }
+  replay() { if (!this.engine) return; this.engine.reset(); this._t0 = performance.now(); this._last = -1; }
+  play() { this._playing = true; }
+  pause() { this._playing = false; }
+  disconnectedCallback() { cancelAnimationFrame(this._raf); this._ro && this._ro.disconnect(); this._io && this._io.disconnect(); }
+}
+if (!customElements.get('ta-led-sign')) customElements.define('ta-led-sign', TALedSign);
+})();
+`;
+  }
+  async function exportEmbed() {
+    const js = embedJs();
+    const demo = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TA LED sign — embed demo</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111 repeating-conic-gradient(#1b1b1e 0 25%,#121214 0 50%) 0 0/24px 24px}
+ta-led-sign{width:min(92vw,1100px)}</style>
+<script src="ta-led-sign.js" defer><\/script></head>
+<body><ta-led-sign></ta-led-sign></body></html>`;
+    const readme = `TA LED SIGN — live code\n\n1. Put ta-led-sign.js on the site.\n2. <script src="ta-led-sign.js" defer><\/script>\n3. <ta-led-sign style="width:min(90vw,1200px)"></ta-led-sign>\n\nOpen demo.html (same folder) to preview. Options are listed at the top of ta-led-sign.js.\nsettings.json loads back into the Lab with "Load settings".\n`;
+    const zip = new ZipWriter(), enc = new TextEncoder();
+    zip.add('ta-led-sign.js', enc.encode(js));
+    zip.add('demo.html', enc.encode(demo));
+    zip.add('README.txt', enc.encode(readme));
+    zip.add('settings.json', enc.encode(JSON.stringify(settingsBundle(), null, 2)));
+    if (await download(zip.blob(), 'TA-LED-live-code-' + stamp() + '.zip')) toast('Saved: unzip and open demo.html to preview the live version.');
+  }
+
+  // ---------------- tiny zip (store, no compression) ----------------
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function ZipWriter() { this.parts = []; this.central = []; this.offset = 0; this.count = 0; }
+  ZipWriter.prototype.add = function (name, data) {
+    const nm = new TextEncoder().encode(name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+    this.parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true);
+    c.setUint32(42, this.offset, true);
+    this.central.push(c.buffer, nm);
+    this.offset += 30 + nm.length + data.length; this.count++;
+  };
+  ZipWriter.prototype.blob = function () {
+    const size = this.central.reduce((a, b) => a + b.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, this.count, true); e.setUint16(10, this.count, true);
+    e.setUint32(12, size, true); e.setUint32(16, this.offset, true);
+    return new Blob([...this.parts, ...this.central, e.buffer], { type: 'application/zip' });
+  };
+
+  // ---------------- misc UI ----------------
+  let toastTimer;
+  function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 4200); }
+
+  function setBg(b) {
+    previewBg = b; store.set('previewBg', b);
+    $('#viewport').dataset.bg = b;
+    document.querySelectorAll('.bgs button').forEach(x => x.classList.toggle('on', x.dataset.bg === b));
+  }
+
+  function wire() {
+    $('#presetSel').addEventListener('change', e => applyPreset(e.target.value));
+    $('#mutate').addEventListener('click', () => mutate(0.25));
+    $('#chaos').addEventListener('click', () => mutate(0.8));
+    $('#reroll').addEventListener('click', () => setParam('seed', Math.floor(Math.random() * 1000), true));
+    $('#saveBtn').addEventListener('click', () => { $('#saveRow').hidden = !$('#saveRow').hidden; if (!$('#saveRow').hidden) $('#presetName').focus(); });
+    $('#saveOk').addEventListener('click', savePreset);
+    $('#presetName').addEventListener('keydown', e => { if (e.key === 'Enter') savePreset(); });
+    $('#delBtn').addEventListener('click', deletePreset);
+    $('#play').addEventListener('click', togglePlay);
+    $('#replay').addEventListener('click', () => { restart(); if (!playing) togglePlay(); });
+    $('#timeline').addEventListener('pointerdown', e => {
+      const r = e.currentTarget.getBoundingClientRect();
+      const f = (e.clientX - r.left) / r.width;
+      t = Math.max(0, f * (engine.introLength() + +params.loop)); engine.reset(); lastFrameT = -1;
+    });
+    document.querySelectorAll('.bgs button').forEach(b => b.addEventListener('click', () => setBg(b.dataset.bg)));
+    $('#quality').value = String(quality);
+    $('#quality').addEventListener('change', e => { quality = +e.target.value; store.set('quality', quality); sizePreview(); });
+    $('#xLoop').addEventListener('click', () => exportVideo('loop'));
+    $('#xIntro').addEventListener('click', () => exportVideo('intro'));
+    $('#xPng').addEventListener('click', exportPngs);
+    $('#xStill').addEventListener('click', exportStill);
+    $('#xEmbed').addEventListener('click', exportEmbed);
+    $('#xAll').addEventListener('click', () => exportAllSaved());
+    $('#xJson').addEventListener('click', exportSettings);
+    $('#xCode').addEventListener('click', copyPresetCode);
+    $('#iJson').addEventListener('click', () => $('#iJsonIn').click());
+    $('#iJsonIn').addEventListener('change', e => e.target.files[0] && importSettings(e.target.files[0]));
+    $('#helpBtn').addEventListener('click', () => { $('#helpBody').innerHTML = $('#helpTpl').innerHTML; $('#help').showModal(); });
+    $('#helpClose').addEventListener('click', () => $('#help').close());
+    window.addEventListener('keydown', e => {
+      if (e.target.matches('input,select,textarea')) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.key === 'r') { restart(); }
+      if (e.key === 'm') mutate(0.25);
+    });
+  }
+  function togglePlay() { playing = !playing; $('#play').classList.toggle('paused', !playing); $('#play').title = playing ? 'Pause (space)' : 'Play (space)'; }
+
+  // ---------------- boot ----------------
+  buildControls(); buildLayers(); fillPresetSelect(); wire(); setBg(previewBg); markOverrides();
+  if (!store.get('params', null)) applyPreset('Hotel sign');
+  initSync();
+  if (!engineError) loadLogo().then(() => { restart(); requestAnimationFrame(frameLoop); });
+  // R4: open on the SUNBORN look once, so it is loaded up ready to tweak
+  if (store.get('autoload') !== 'r4-403b') { store.set('autoload', 'r4-403b'); setMany({ layout: 'Full lockup', bgOn: true, bg: '#0b0b0d' }); setTimeout(() => applyPreset('R4 · 403 red + pink outline'), 500); }
+  window.TALab = { engine, get params() { return params; }, get layers() { return layers; }, setLayers(o) { for (const n in layers) layers[n].on = false; Object.assign(layers, JSON.parse(JSON.stringify(o))); refreshLayers(); }, composed, get userPresets() { return userPresets; }, setParam, setMany, applyPreset, mutate, embedJs, exportVideo, exportAllSaved };
+})();
+
+</script>
+<style id="ta-embed-css">
+/* Embed mode (?embed): only the animation canvas shows, on a clear background, filling the window. Without ?embed this file is the full Lab. */
+html.embed,html.embed body{background:transparent!important;overflow:hidden!important}
+html.embed body *{visibility:hidden!important}
+html.embed #cv{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;background:transparent!important;z-index:9}
+</style>
+<script id="ta-embed">
+// Embed mode: the site (index.html) loads this file in a frame and drives it through window.TA.
+(function(){if(!new URLSearchParams(location.search).has('embed'))return;document.documentElement.classList.add('embed');
+  let on=true,ready=false,first=true;const boot=()=>{if(!window.TALab||!window.TALedEngine)return setTimeout(boot,100);const q=document.getElementById('quality');q.value='0.75';q.dispatchEvent(new Event('change'));setTimeout(()=>{ready=true;},900);};boot();
+  window.TA={kind:'logo',canvas:document.getElementById('cv'),get ready(){return ready;},
+    apply(o){const p=Object.assign(TALedEngine.defaults(),{layout:'Full lockup'},JSON.parse(JSON.stringify(o)),{bgOn:false});TALab.setLayers({});TALab.setMany(p);return new Promise(r=>setTimeout(r,first?2200:0)).then(()=>{first=false;});},
+    play(v){v=!!v;if(v!==on){document.getElementById('play').click();on=v;}},get playing(){return on;},
+    frame(t){TALab.engine.renderAt(t);},get loop(){return +TALab.params.loop;},settings(){return JSON.parse(JSON.stringify(TALab.params));}};
+})();
+</script>
+</body>
+</html>
