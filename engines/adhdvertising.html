@@ -231,13 +231,15 @@ html.embed #out{visibility:visible!important;position:fixed!important;left:0!imp
   window.TA={kind:'adhd',canvas:document.getElementById('out'),get ready(){return window.ready===true;},
     apply(o){set(JSON.parse(JSON.stringify(o)));window.frame(0);},
     play(on){playing=!!on;},get playing(){return playing;},
-    controls(){const g=GROUPS.map(([name,items])=>({group:name,items:items.map(([key,label,min,max,step])=>({key,label,type:'range',min,max,step}))})),ex=[];
+    controls(){const g=GROUPS.map(([name,items])=>({group:name,items:items.map(([key,label,min,max,step])=>({key,label,type:'range',min,max,step}))})),ex=[],len=[];
+      g.forEach(x=>{x.items=x.items.filter(c=>{if(c.key==='loop'||c.key==='cards'){len.push(c);return false;}return true;});});len.sort((a,b)=>a.key==='loop'?-1:1);
+      if(document.getElementById('word'))ex.push({key:'word',label:'Word',type:'text'});
       [['style','Layout'],['font','Font']].forEach(([id,label])=>{const s=document.getElementById(id);if(s&&s.tagName==='SELECT'&&id in window.P)ex.push({key:id,label,type:'select',options:[...s.options].map(o=>({value:o.value,label:o.textContent.replace(/^[^:]*:\s*/,'')}))});});
       [['fillA','Fill A'],['fillB','Fill B'],['glowC','Glow']].forEach(([id,label])=>{if(document.getElementById(id)&&id in window.P)ex.push({key:id,label,type:'color'});});
-      if(ex.length)g.unshift({group:'Type and colour',items:ex});return g;},
+      if(ex.length)g.unshift({group:'Type and colour',items:ex});if(len.length)g.unshift({group:'Length',items:len});return g;},
     set(k,v){const r=document.getElementById('s_'+k)||document.getElementById(k);if(!r)return;r.value=v;r.dispatchEvent(new Event(r.tagName==='SELECT'?'change':'input'));},
     reshuffle(){document.getElementById('reseed').click();},
-    frame(t){window.frame(t);},get fps(){return window.FPS||24;},get loop(){return window.LOOP;},settings(){return JSON.parse(JSON.stringify(window.P));}};
+    frame(t){window.frame(t);},get fps(){return window.FPS||24;},get card(){return window.LOOP/Math.max(1,Math.round(window.P.cards||1));},get loop(){return window.LOOP;},settings(){return JSON.parse(JSON.stringify(window.P));}};
 })();
 </script>
 </body></html>

@@ -56,12 +56,11 @@ video{object-fit:contain}
 @media (prefers-reduced-motion:reduce){#nav,#nav .dot::after{transition:none}}
 
 /* hero reel */
-#heroWrap{position:relative}
+#heroWrap{position:relative}#top{height:100%}
 #hero{position:sticky;top:0;height:100vh;min-height:420px;overflow:hidden;background:var(--paper)}
-#modes{position:absolute;left:50%;top:62%;transform:translateX(-50%);z-index:5;display:flex;background:var(--cap);border-radius:var(--r);padding:3px;box-shadow:0 0 0 .5px rgba(0,0,0,.12)}
+#modes{position:absolute;left:50%;bottom:calc(28*var(--u) + 14px);transform:translateX(-50%);z-index:5;display:flex;background:var(--cap);border-radius:var(--r);padding:3px;box-shadow:0 0 0 .5px rgba(0,0,0,.12)}
 #modes button{padding:calc(10*var(--u) + 3px) calc(16*var(--u) + 4px);border-radius:calc(var(--r) - 2px);color:var(--label)}
 #modes button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 0 0 .5px rgba(0,0,0,.2)}
-#hint{position:absolute;left:50%;top:calc(62% + var(--row) + 6px);transform:translateX(-50%);z-index:5;white-space:nowrap}
 
 /* one piece */
 .piece{width:var(--col);margin:0 auto;padding-top:calc(150*var(--u) + 20px);scroll-margin-top:0}
@@ -128,6 +127,9 @@ footer{height:calc(120*var(--u) + 40px)}
 /* a hairline between sections, a little short of the full width */
 .piece{position:relative}
 .piece::before{content:"";position:absolute;left:50%;top:calc(75*var(--u) + 10px);width:calc(100vw - 2*max(16px,calc(60*var(--u))));transform:translateX(-50%);border-top:.5px solid var(--line)}
+.sw.t{background:repeating-conic-gradient(#cfcfcf 0 25%,#fff 0 50%) 0 0/8px 8px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+.piece.clear .frame,.piece.clear .thumb .p.live{background:repeating-conic-gradient(#e6e6e6 0 25%,#fff 0 50%) 0 0/20px 20px}
+#panel input[type=text]{font:inherit;font-size:11px;border:0;background:var(--cap);border-radius:6px;padding:4px 6px;width:130px}
 .frame{position:relative}
 .frame iframe,.frame .poster{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .frame .poster{object-fit:contain}.frame.live .poster{visibility:hidden}
@@ -154,7 +156,6 @@ footer{height:calc(120*var(--u) + 40px)}
       <div id="modes" class="lab" role="group" aria-label="How the reel plays">
         <button data-mode="auto" aria-pressed="true">Auto</button><button data-mode="cursor" aria-pressed="false">Cursor</button><button data-mode="scroll" aria-pressed="false">Scroll</button>
       </div>
-      <div id="hint" class="lab"></div>
     </div>
   </section>
 </div>
@@ -184,11 +185,17 @@ async function save(p,kind){const e=eng[p.id],cur=p.looks[state.look[p.id]];
   if(busy)return note('One export at a time. The current one is still going.');
   if(!e.ta)return note('This animation is still loading. Try again in a moment.');
   if(kind==='webm'&&!(await TAExport.canAlpha()))return note('This browser cannot make transparent WebM. Use Chrome or Edge.');
+  const clear=state.bg[p.id]==='transparent',bg=clear?null:state.bg[p.id],edited=!!state.dirty[p.id];
   busy=true;const label={video:'video',gif:'GIF',webm:'transparent WebM'}[kind];note('Making the '+label+'… 0%',true);
-  try{const r=await TAExport.run(e.ta,kind,{bg:state.bg[p.id],onProgress:v=>note('Making the '+label+'… '+Math.round(v*100)+'%',true)});
-    const a=el('a',{href:URL.createObjectURL(r.blob),download:('TA-'+(p.tag?'logo-'+p.tag:p.name)+'-'+(state.dirty[p.id]?'edited':cur.n)).replace(/\s+/g,'-')+(kind==='webm'?'-alpha':'')+'.'+r.ext});
+  try{const r=await TAExport.run(e.ta,kind,{bg,onProgress:v=>note('Making the '+label+'… '+Math.round(v*100)+'%',true)});
+    const stamp=new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','-'),base=('TA-'+(p.tag?'logo-'+p.tag:p.name)+'-'+(edited?'edited-'+stamp:cur.n)).replace(/\s+/g,'-')+(kind==='webm'?'-alpha':'');
+    let blob=r.blob,file=base+'.'+r.ext;
+    if(edited){ // an adjusted look leaves with its settings, so it can always be rebuilt
+      const set=JSON.stringify(e.ta.settings()),link=location.origin+location.pathname+'#look='+p.id+'.'+btoa(unescape(encodeURIComponent(set)));
+      blob=await TAExport.zip([{name:file,data:r.blob},{name:base+'-settings.txt',data:'TA web animation · '+(p.tag?p.name+' '+p.tag:p.name)+' · adjusted from style '+cur.n+'\nExported '+new Date().toString()+'\n\nOpen this exact look:\n'+link+'\n\nSettings (paste to Teiji):\n'+set+'\n'}]);file=base+'.zip';}
+    const a=el('a',{href:URL.createObjectURL(blob),download:file});
     document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
-    note('Saved '+a.download+' ('+(r.blob.size/1048576).toFixed(1)+' MB).');}
+    note('Saved '+file+' ('+(blob.size/1048576).toFixed(1)+' MB)'+(edited?', with its settings inside.':'.')+(kind==='video'&&clear&&r.ext==='mp4'?' MP4 cannot be see-through, so it is on white.':''));}
   catch(err){console.error(err);note('That export did not work: '+(err&&err.message||err));}
   finally{busy=false;e.ta.play(want(e));}}
 
@@ -205,10 +212,11 @@ function piece(p){
     if(ta&&ta.ready){clearInterval(t);e.ta=ta;show(p);if(state.adjust===p.id)panel();}else if(++n>400)clearInterval(t);},100);});
   sec.append(box);
   const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.name}),el('span',{class:'num',text:cur.n})]);
-  const setBg=c=>{state.bg[p.id]=c;sec.style.setProperty('--bg',c);sec.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));};
+  const setBg=c=>{state.bg[p.id]=c;sec.style.setProperty('--bg',c==='transparent'?'#fff':c);sec.classList.toggle('clear',c==='transparent');sec.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));};
   const bg=el('div',{class:'capsule lab',role:'group','aria-label':'Background colour'},[el('span',{class:'k',text:'Background'}),
     el('button',{class:'sw w','data-c':'#ffffff','aria-label':'White','aria-pressed':String(state.bg[p.id]==='#ffffff'),on:{click:()=>setBg('#ffffff')}}),
     el('button',{class:'sw k2','data-c':'#000000','aria-label':'Black','aria-pressed':String(state.bg[p.id]==='#000000'),on:{click:()=>setBg('#000000')}}),
+    el('button',{class:'sw t','data-c':'transparent','aria-label':'Transparent','title':'Transparent','aria-pressed':'false',on:{click:()=>setBg('transparent')}}),
     el('label',{class:'sw wheel',for:'bg-'+p.id,title:'Any colour'},el('input',{type:'color',id:'bg-'+p.id,value:state.bg[p.id],'aria-label':'Any background colour',on:{input:e=>setBg(e.target.value)}}))]);
   const ex=el('div',{class:'capsule lab',role:'group','aria-label':'Export'},el('span',{class:'k',text:'Export'}));
   [['Video','video'],['GIF','gif'],['WebM (Alpha)','webm']].forEach(([f,k])=>ex.append(el('button',{class:'x',text:f,on:{click:()=>save(p,k)}})));
@@ -239,6 +247,7 @@ function control(p,e,c,v){const id='ad-'+p.id+'-'+c.key,changed=val=>{e.ta.set(c
     return el('label',{for:id},[el('span',{class:'n',text:c.label}),o,el('input',{type:'range',id,min:c.min,max:c.max,step:c.step,value:v,on:{input:x=>{o.textContent=fmt(c,x.target.value);changed(+x.target.value);}}})]);}
   if(c.type==='select'){const sel=el('select',{id,on:{change:x=>changed(x.target.value)}},c.options.map(o=>el('option',{value:o.value,text:o.label,selected:String(o.value)===String(v)})));
     return el('label',{for:id,class:'one'},[el('span',{class:'n',text:c.label}),sel]);}
+  if(c.type==='text')return el('label',{for:id,class:'one'},[el('span',{class:'n',text:c.label}),el('input',{type:'text',id,value:v||'',spellcheck:'false',on:{input:x=>changed(x.target.value)}})]);
   if(c.type==='color')return el('label',{for:id,class:'one'},[el('span',{class:'n',text:c.label}),el('input',{type:'color',id,value:v||'#000000',on:{input:x=>changed(x.target.value)}})]);
   const cb=el('input',{type:'checkbox',id,on:{change:x=>changed(x.target.checked)}});cb.checked=!!v;return el('label',{for:id,class:'one'},[el('span',{class:'n',text:c.label}),cb]);}
 function copy(text,ok){(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>note(ok),()=>{const t=el('textarea',{style:'position:fixed;opacity:0'});t.value=text;document.body.append(t);t.select();let done=false;try{done=document.execCommand('copy');}catch(_){}t.remove();note(done?ok:'Copying is blocked in this browser.');});}
@@ -260,33 +269,53 @@ function drag(pn,h){let sx=0,sy=0,ox=0,oy=0,on=false;
   h.addEventListener('pointermove',e=>{if(!on)return;pn.style.left=Math.max(4,Math.min(innerWidth-pn.offsetWidth-4,ox+e.clientX-sx))+'px';pn.style.top=Math.max(4,Math.min(innerHeight-40,oy+e.clientY-sy))+'px';pn.style.right='auto';pn.style.bottom='auto';});
   h.addEventListener('pointerup',()=>{on=false;});}
 
-// ---------- hero reel: every piece, one after another, drawn live from the engines onto one canvas
-const cv=$('#reel'),cx=cv.getContext('2d'),REEL=['dopa','adhd','smc','sunborn'].map(id=>PIECES.find(p=>p.id===id)).filter(Boolean);
+// ---------- hero reel: the three neologisms, one arrangement each, melting into one another. Drawn live from the engines.
+const cv=$('#reel'),cx=cv.getContext('2d'),buf=document.createElement('canvas'),bx=buf.getContext('2d'),REEL=['dopa','adhd','smc'].map(id=>PIECES.find(p=>p.id===id)).filter(Boolean);
 const still={};REEL.forEach(p=>{const im=new Image();im.src=posterOf(p,p.looks[0]);still[p.id]=im;});
-let amount=0,lastX=0,lastY=0,lastT=0,seed=1,clock=0,prev=0,drawn='';
-const HINT={auto:'Plays through every piece on its own',cursor:'Move the pointer over it. Faster breaks it harder',scroll:'Scroll to step through the cuts'};
-function size(){const r=cv.getBoundingClientRect(),d=Math.min(1.5,devicePixelRatio||1);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);}
+const MELT=1.0,STEP=12;   // seconds the pieces overlap, and how many times a second the melt re-cuts (the reference cuts in steps, not smoothly)
+let clock=0,target=0,prev=0,touches=[],lastX=0,lastY=0,lastT=0;const drawnAt={};
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(1.5,devicePixelRatio||1);cv.width=buf.width=Math.round(r.width*d);cv.height=buf.height=Math.round(r.height*d);}
 addEventListener('resize',size);
-const span=p=>{const ta=eng[p.id].ta,l=ta&&ta.loop||6;return l<4?l*Math.ceil(4/l):l;};   // short loops repeat to about 4 s
-function at(t){const ds=REEL.map(span),T=ds.reduce((a,b)=>a+b,0);t=((t%T)+T)%T;let i=0;while(i<ds.length-1&&t>=ds[i]){t-=ds[i];i++;}return{i,t,T};}
+const span=p=>{const ta=eng[p.id].ta;return Math.max(MELT*2.2,ta&&ta.card||3);};   // one arrangement of each piece
+function plan(){let t=0;const segs=REEL.map(p=>{const d=span(p),s={p,start:t,d};t+=d-MELT;return s;});return{segs,T:t};}
 // the hero owns the engines while it fills the screen; below it, each piece plays by itself
-function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;drawn='';Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
+function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;for(const k in drawnAt)delete drawnAt[k];Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
 addEventListener('scroll',heroCheck,{passive:true});addEventListener('resize',heroCheck);
 function setMode(m){state.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
-  $('#hint').textContent=HINT[m];$('#heroWrap').style.height=m==='scroll'?'420vh':'';amount=0;heroCheck();}
-$('#hero').addEventListener('pointermove',e=>{if(state.mode!=='cursor')return;const now=performance.now(),dt=Math.max(8,now-lastT),sp=Math.hypot(e.clientX-lastX,e.clientY-lastY)/dt;lastX=e.clientX;lastY=e.clientY;lastT=now;amount=Math.min(1,amount+sp*.12);});
+  // scroll mode: the reel stays pinned while the page scrolls through one full pass of it, then lets go
+  $('#heroWrap').style.height=m==='scroll'?'calc(100vh + '+Math.round(plan().T*55)+'vh)':'';touches=[];if(m==='scroll'){scrollTo(0,0);clock=target=0;}heroCheck();}
+$('#hero').addEventListener('pointermove',e=>{if(state.mode!=='cursor')return;const r=cv.getBoundingClientRect(),k=cv.width/r.width,now=performance.now(),dt=Math.max(8,now-lastT),vx=(e.clientX-lastX)/dt,vy=(e.clientY-lastY)/dt;lastX=e.clientX;lastY=e.clientY;lastT=now;
+  if(Math.hypot(vx,vy)<.03)return;touches.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,vx:Math.max(-1.6,Math.min(1.6,vx)),vy:Math.max(-1.6,Math.min(1.6,vy)),life:1});if(touches.length>28)touches.shift();});
+// one piece at its own time, fitted to the screen, onto the given context
+function put(g,p,t,rows){const e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
+  if(e.ta&&e.box.classList.contains('live')){const fps=e.ta.fps||24,f=Math.max(0,Math.floor(t*fps));if(drawnAt[p.id]!==f){try{e.ta.frame(f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
+  if(!sw)return;const W=buf.width,H=buf.height,s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2;
+  if(!rows){g.drawImage(src,x0,y0,w,h);return;}
+  for(const r of rows){const sy=(r.y-y0-r.dy)/s,shh=r.h/s;if(sy+shh<=0||sy>=sh)continue;g.drawImage(src,0,sy,sw,shh,x0+r.dx,r.y,w,r.h+.6);}}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)/1000||0);prev=now;if(!heroOn||document.hidden||busy)return;
-  if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;clock=Math.max(0,Math.min(.9999,scrollY/Math.max(1,max)))*at(0).T;}else clock+=dt;
-  const {i,t}=at(clock),p=REEL[i],e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
-  if(e.ta&&e.box.classList.contains('live')){const fps=e.ta.fps||24,f=Math.floor(t*fps),k=p.id+f;if(k!==drawn){try{e.ta.frame(f/fps);}catch(_){}drawn=k;}src=e.ta.canvas;sw=src.width;sh=src.height;}
-  const W=cv.width,H=cv.height;cx.clearRect(0,0,W,H);if(!sw)return;
-  const s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2;
-  if(state.mode==='cursor'&&amount>.02){ // the pointer tears the picture into bands, harder the faster it moves
-    if(Math.random()<.5)seed=Math.floor(Math.random()*1e6);let r=seed;const R=()=>{r=(r*1664525+1013904223)>>>0;return r/4294967296;};
-    for(let y=0;y<sh;){const bh=Math.max(2,Math.round((4+R()*46)*(1.2-amount))),dx=(R()<.25+amount*.6)?(R()-.5)*amount*W*.28:0;
-      if(R()>amount*.22)cx.drawImage(src,0,y,sw,Math.min(bh,sh-y),x0+dx,y0+y*s,w,Math.min(bh,sh-y)*s+1);y+=bh;}
-    amount*=.94;}
-  else cx.drawImage(src,x0,y0,w,h);}
+  const {segs,T}=plan();
+  if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;target=Math.max(0,Math.min(.9995,scrollY/Math.max(1,max)))*T;clock+=(target-clock)*(1-Math.exp(-dt*7));}else clock=(clock+dt)%T;
+  const W=buf.width,H=buf.height;bx.clearRect(0,0,W,H);
+  // which piece is on, and are we inside the overlap with the one before it?
+  let i=0;for(let k=0;k<segs.length;k++)if(clock>=segs[k].start)i=k;const a=segs[i],tl=clock-a.start,b=segs[(i+segs.length-1)%segs.length];
+  if(tl>=MELT||(state.mode==='scroll'&&i===0))put(bx,a.p,tl);
+  else{ // the melt: both pieces cut into horizontal strips that switch over at different moments, sliding and landing at wrong offsets, re-cut in steps
+    const u=tl/MELT,st=Math.floor(tl*STEP),tb=b.d-MELT+tl;let r=(i*7919+st*104729+1)>>>0;const R=()=>{r=(r*1664525+1013904223)>>>0;return r/4294967296;};
+    let q=i*31+7;const Q=()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296;};   // strip layout stays put through one melt
+    const oldRows=[],newRows=[],rise=(1-u)*(1-u)*H*.045;
+    for(let y=0;y<H;){const h=Math.max(3,Math.round(H*(.012+Q()*.07))),when=.12+Q()*.7,d=u-when,near=Math.abs(d)<.16;
+      const row={y,h,dx:near?Math.round((R()-.5)*W*.09*(1-Math.abs(d)/.16)):0,dy:0};
+      if(d<0)oldRows.push(Object.assign({},row,{dy:-u*u*H*.03}));else newRows.push(Object.assign({},row,{dy:rise}));
+      if(near&&R()<.35)(d<0?newRows:oldRows).push({y,h:Math.max(2,h>>1),dx:Math.round((R()-.5)*W*.14),dy:d<0?rise:-u*u*H*.03});   // a sliver of the other piece showing through early or late
+      y+=h;}
+    put(bx,b.p,tb,oldRows);put(bx,a.p,tl,newRows);}
+  cx.clearRect(0,0,W,H);cx.drawImage(buf,0,0);
+  // cursor: where the pointer passes, the strips of type under it are pushed along with it and spring back
+  if(state.mode==='cursor'&&touches.length){const Rr=Math.max(60,H*.11);
+    for(const t of touches){const push=t.life*t.life;for(let y=Math.max(0,t.y-Rr);y<Math.min(H,t.y+Rr);){const h=Math.max(3,Math.round(Rr*.09)),dy0=(y+h/2-t.y)/Rr,f=Math.max(0,1-dy0*dy0),hw=Rr*Math.sqrt(f)*1.5,x=t.x-hw,dx=t.vx*Rr*.42*f*push,dy=t.vy*Rr*.12*f*push;
+        if(hw>2&&(Math.abs(dx)>.5||Math.abs(dy)>.5)){cx.clearRect(x,y,hw*2,h);cx.drawImage(buf,x,y,hw*2,h,x+dx,y+dy,hw*2,h);}y+=h;}
+      t.life-=dt*1.9;}
+    touches=touches.filter(t=>t.life>0);}}
 document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 size();setMode('auto');requestAnimationFrame(frame);
 

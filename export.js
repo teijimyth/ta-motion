@@ -130,12 +130,12 @@ window.TAExport = (function () {
     if (bn) { out.byte(bn); out.put(blk, bn); } out.byte(0);
   }
   // median cut over a 15-bit colour histogram
-  function palette(hist) {
+  function palette(hist, max) {
     const cells = []; for (let i = 0; i < 32768; i++) if (hist[i]) cells.push(i);
     const ch = [c => c >> 10 & 31, c => c >> 5 & 31, c => c & 31];
     const box = list => { const lo = [31, 31, 31], hi = [0, 0, 0]; let w = 0; for (const c of list) { w += hist[c]; for (let k = 0; k < 3; k++) { const v = ch[k](c); if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } } const r = hi.map((h, k) => h - lo[k]); return { list, w, axis: r.indexOf(Math.max(...r)), range: Math.max(...r) }; };
     let boxes = [box(cells)];
-    while (boxes.length < 256) {
+    while (boxes.length < max) {
       let bi = -1, best = 0; boxes.forEach((b, i) => { const s = b.list.length > 1 ? b.w * (b.range + 1) : 0; if (s > best) { best = s; bi = i; } }); if (bi < 0) break;
       const b = boxes[bi], f = ch[b.axis]; b.list.sort((x, y) => f(x) - f(y)); let acc = 0, cut = 1; for (let i = 0; i < b.list.length - 1; i++) { acc += hist[b.list[i]]; if (acc >= b.w / 2) { cut = i + 1; break; } cut = i + 1; }
       boxes.splice(bi, 1, box(b.list.slice(0, cut)), box(b.list.slice(cut)));
@@ -146,25 +146,41 @@ window.TAExport = (function () {
   async function gif(ta, o) {
     const fps = 12.5, sc = Math.min(1, 640 / ta.canvas.width), W = Math.round(ta.canvas.width * sc), H = Math.round(ta.canvas.height * sc);
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-    const frames = [], hist = new Uint32Array(32768);
+    const frames = [], hist = new Uint32Array(32768), clear = !o.bg;   // no background: see-through pixels use palette slot 255
     await walk(ta, fps, ta.loop || 6, async (src, i) => {
-      paint(g, src, W, H, o.bg || '#ffffff'); const d = g.getImageData(0, 0, W, H).data, q = new Uint16Array(W * H);
-      for (let p = 0, j = 0; p < q.length; p++, j += 4) { const v = (d[j] >> 3) << 10 | (d[j + 1] >> 3) << 5 | d[j + 2] >> 3; q[p] = v; if ((p + i) % 3 === 0) hist[v]++; }
+      paint(g, src, W, H, clear ? null : o.bg); const d = g.getImageData(0, 0, W, H).data, q = new Uint16Array(W * H);
+      for (let p = 0, j = 0; p < q.length; p++, j += 4) { if (clear && d[j + 3] < 128) { q[p] = 32768; continue; } const v = (d[j] >> 3) << 10 | (d[j + 1] >> 3) << 5 | d[j + 2] >> 3; q[p] = v; if ((p + i) % 3 === 0) hist[v]++; }
       frames.push(q);
     }, p => o.onProgress && o.onProgress(p * .6));
-    const { pal, count } = palette(hist), lut = new Int16Array(32768).fill(-1);
+    const { pal, count } = palette(hist, clear ? 255 : 256), lut = new Int16Array(32769).fill(-1); lut[32768] = 255;
     const near = v => { const r = (v >> 10 & 31) * 255 / 31, gg = (v >> 5 & 31) * 255 / 31, b = (v & 31) * 255 / 31; let bi = 0, bd = 1e9; for (let i = 0; i < count; i++) { const dr = pal[i * 3] - r, dg = pal[i * 3 + 1] - gg, db = pal[i * 3 + 2] - b, dd = dr * dr * 2 + dg * dg * 4 + db * db * 3; if (dd < bd) { bd = dd; bi = i; } } return bi; };
     const out = new Bytes(); out.str('GIF89a'); out.u16(W); out.u16(H); out.byte(0xF7); out.byte(0); out.byte(0); out.put(pal, 768);
     out.byte(0x21); out.byte(0xFF); out.byte(11); out.str('NETSCAPE2.0'); out.byte(3); out.byte(1); out.u16(0); out.byte(0);
     const idx = new Uint8Array(W * H);
     for (let f = 0; f < frames.length; f++) {
       const q = frames[f]; for (let p = 0; p < q.length; p++) { let k = lut[q[p]]; if (k < 0) k = lut[q[p]] = near(q[p]); idx[p] = k; }
-      out.byte(0x21); out.byte(0xF9); out.byte(4); out.byte(0); out.u16(Math.round(100 / fps)); out.byte(0); out.byte(0);
+      out.byte(0x21); out.byte(0xF9); out.byte(4); out.byte(clear ? 0x09 : 0); out.u16(Math.round(100 / fps)); out.byte(clear ? 255 : 0); out.byte(0);
       out.byte(0x2C); out.u16(0); out.u16(0); out.u16(W); out.u16(H); out.byte(0); lzw(idx, out);
       if (o.onProgress) o.onProgress(.6 + .4 * (f + 1) / frames.length); if (f % 3 === 2) await sleep(0);
     }
     out.byte(0x3B);
     return { blob: new Blob([out.b.subarray(0, out.n)], { type: 'image/gif' }), ext: 'gif' };
+  }
+
+  // ---------- a plain ZIP (no compression) so an edited export can travel with its settings file
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  async function zip(files) {   // files: [{name, data: Blob | string}]
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    const le = (n, v) => { const b = new Uint8Array(n); for (let i = 0; i < n; i++) b[i] = v / Math.pow(256, i) & 255; return b; };
+    for (const f of files) {
+      const u = typeof f.data === 'string' ? enc.encode(f.data) : new Uint8Array(await f.data.arrayBuffer()), name = enc.encode(f.name), crc = crc32(u);
+      const head = cat([le(4, 0x04034b50), le(2, 20), le(2, 0x0800), le(2, 0), le(2, 0), le(2, 0x21), le(4, crc), le(4, u.length), le(4, u.length), le(2, name.length), le(2, 0), name]);
+      central.push(cat([le(4, 0x02014b50), le(2, 20), le(2, 20), le(2, 0x0800), le(2, 0), le(2, 0), le(2, 0x21), le(4, crc), le(4, u.length), le(4, u.length), le(2, name.length), le(2, 0), le(2, 0), le(2, 0), le(2, 0), le(4, 0), le(4, off), name]));
+      parts.push(head, u); off += head.length + u.length;
+    }
+    const cd = cat(central); parts.push(cd, cat([le(4, 0x06054b50), le(2, 0), le(2, 0), le(2, files.length), le(2, files.length), le(4, cd.length), le(4, off), le(2, 0)]));
+    return new Blob(parts, { type: 'application/zip' });
   }
 
   async function run(ta, kind, o) {
@@ -174,5 +190,5 @@ window.TAExport = (function () {
     return (await mp4(ta, o)) || webm(ta, o, false);
   }
   const chromium = () => !!window.chrome || /Chrome|Chromium|Edg\//.test(navigator.userAgent);
-  return { run, canAlpha: async () => { try { if (window.VideoEncoder && (await VideoEncoder.isConfigSupported({ codec: VP9, width: 1280, height: 720, bitrate: 8e6, framerate: 24 })).supported) return true; } catch (e) {} return chromium() && !!webmType(true); } };
+  return { run, zip, canAlpha: async () => { try { if (window.VideoEncoder && (await VideoEncoder.isConfigSupported({ codec: VP9, width: 1280, height: 720, bitrate: 8e6, framerate: 24 })).supported) return true; } catch (e) {} return chromium() && !!webmType(true); } };
 })();
