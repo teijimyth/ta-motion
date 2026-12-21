@@ -1,5 +1,6 @@
 // TA motion: every look on the site, in one place.
 // Each look is one settings line. To change a look, replace its line (the Adjust panel's "Copy settings" gives the line) and push.
+// A look can name its own "engine" file when it was made in a different Lab from the piece's usual one.
 // role: "select" is the pick shown first; "alternate" looks appear as thumbnails under it. A look with no settings shows as an empty slot.
 // After changing looks, run tools/posters.py to refresh the still images in posters/.
 window.TA_LOOKS = [
@@ -11,8 +12,8 @@ window.TA_LOOKS = [
   ] },
   { id: "adhd", name: "ADHDvertising", engine: "engines/adhdvertising.html", alternates: true, looks: [
     { n: "01", role: "select", settings: {"lines":7,"cards":2,"sizeVar":0.95,"stretch":0.75,"split":0.4,"indent":0.89,"vomit":0.79,"dark":0.34,"glow":1.47,"speck":0.43,"inline":0.65,"loop":8,"cut":1.2,"exit":1.3,"rise":120,"blinds":0.88,"streaks":0.81,"flat":1,"cycle":1,"step":11,"pix":1,"soft":0.41,"mode":"adhd","word":"ADHDvertising","seed":1219} },
-    { n: "02", role: "alternate" },
-    { n: "03", role: "alternate" },
+    { n: "02", role: "alternate", engine: "engines/dopamining.html", settings: {"count":16,"contrast":0.95,"scatter":1,"outline":0.55,"frag":0.65,"ftrack":0.6,"gaps":0.4,"linger":0.3,"hollow":0,"overlap":1,"hollowA":0.4,"cards":3,"trans":0.8,"blinds":0.7,"drift":2.4,"flash":0,"under":0,"tears":0,"tearShift":46,"dropouts":0,"crawl":0.12,"flecks":40,"block":4,"reroll":5,"jitter":0.1,"mosh":0.28,"trails":0.06,"pix":1,"crunch":0,"grainy":0,"res":336,"hal":0.45,"halR":7,"chroma":0.25,"bleed":0,"scan":0,"mask":0,"wobble":0.12,"track":0,"roll":0,"snow":0.05,"flicker":0,"curve":0,"hue":0,"sat":1.03,"key":0,"keyFringe":0.5,"keyJag":2,"keyCrawl":0.4,"keyBlocks":0,"keyBlockSize":28,"keyShadow":0,"keyShadowSize":4,"piece":"adhd","style":"stair","font":"Oxanium","source":"text","word":"ADHDvertising","fillA":"#ffd21e","fillB":"#1a34ff","glowC":"#ff3a1a","seed":20261210} },
+    { n: "03", role: "alternate", settings: {"lines":8,"cards":2,"sizeVar":1,"stretch":0.98,"split":0.66,"indent":1,"vomit":1,"dark":0.3,"glow":1.67,"speck":0.82,"inline":1,"loop":8,"cut":1.5,"exit":1.3,"rise":300,"blinds":0.72,"streaks":0.87,"flat":1,"cycle":1,"step":8,"pix":1,"soft":0,"mode":"adhd","word":"ADHDvertising","seed":1219} },
     { n: "04", role: "alternate" }
   ] },
   { id: "smc", name: "selfmediacating", engine: "engines/selfmediacating.html", alternates: true, looks: [
@@ -28,3 +29,6 @@ window.TA_LOOKS = [
     { n: "Hotel", role: "select", settings: {"blockSize":12,"border":0.2,"borderChase":2,"borderInset":1,"brightness":1.35,"bulbShape":"Round","bulbSize":0.77,"bulbSoft":0.4,"c0":"#ff2a22","c1":"#f0322e","c2":"#ff4a3c","c3":"#e02420","choppy":29,"chroma":0,"clusterScale":7,"clusters":0.1,"colourCount":3,"colourHard":0.92,"colourNoise":1.1,"colourScale":1.6,"cols":190,"core":1.16,"coreWhite":0.46,"d0":1,"d1":1,"d2":1,"d3":1,"deadColor":"#6b0f12","deadRandom":0.125,"deadShow":0.15,"dissolve":0.73,"dither":0,"ditherStyle":"Bayer","drift":1,"driftStyle":"Snap back","driftX":19,"driftY":24,"echo":0,"echoCount":6,"echoCycles":1,"echoScale":0.72,"edge":1.8,"edgeColor":"#ff9ec6","edgeFade":0.9,"edgeKeep":0.8,"edgeOut":1.2,"edgeRough":0.7,"field":0,"fieldColor":"#1f44ff","flicker":0.17,"flickerRate":2,"focus":0.47,"ghost":0.115,"ghostTint":0.45,"globalFlicker":0.3,"glow":1.4,"glowRadius":1.35,"grain":0.3,"halo":1.03,"intro":false,"introLength":2,"jitter":0.15,"jpeg":0.19,"key":0,"keyBlockSize":28,"keyBlocks":0,"keyColor":"#000000","keyCrawl":0.4,"keyFringe":0.55,"keyJag":2,"keyShadow":0,"keyShadowSize":26,"letterFill":"Solid letters","loop":1.8,"m0":"#0a0606","m1":"#5a1a10","m2":"#d8231c","m3":"#ff6a1a","mapAmount":0,"mapContrast":1,"mapLevels":0,"maze":0.2,"mazeScale":3,"mazeStyle":"Right-angle","mirror":"Off","moduleVar":0.3,"mosh":0.08,"moshBlock":48,"moshDecay":0.9,"moshKeys":1,"moshMotion":5,"moshStyle":"Blocks","motion":"Colour sweep","panel":0.39,"panelColor":"#17171c","panelGrid":0,"panelRound":0.03,"pixelate":0,"plate":3.5,"posterize":0,"renderStyle":"LED bulbs","rgbSplit":0,"saturation":1.02,"scanlines":0,"scramble":0,"scrambleBlock":4,"screen":0,"screenSize":4,"seed":7,"segmentFail":0,"shake":0.14,"speckle":0,"speed":1,"sprinkle":0.05,"steps":0,"streak":0,"streakLen":120,"t0":0,"t1":0,"t2":0,"t3":0,"tagKeep":0.85,"tagZone":0.175,"tear":0,"threshold":0.4,"traceLink":0.6,"traceScale":2,"tubeGap":11,"tubeSide":"Outside","tubeWidth":3,"tubes":5,"variance":0.35,"voidGrain":0.7,"voidScale":5,"voidShift":0,"voids":0.48,"w0":1,"w1":1,"w2":1,"w3":1,"wash":0,"weave":0,"weight":0,"z0":0,"z1":0,"z2":0,"z3":0,"layout":"Full lockup"} }
   ] }
 ];
+
+// The full animation at the top of the page (the reel). Paste the line from its Adjust panel's "Copy settings" here.
+window.TA_HERO = {"speed":1,"melt":1,"step":12,"strip":1,"offset":1,"slivers":0.35,"slide":1,"radius":1,"push":1,"spring":1,"scroll":1,"ease":7};

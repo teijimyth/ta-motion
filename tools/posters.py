@@ -25,14 +25,18 @@ async def main():
         await pg.goto(base + '/tools/looks.html')
         pieces = await pg.evaluate('window.TA_LOOKS')
         for pc in pieces:
-            await pg.goto(base + '/' + pc['engine'] + '?embed=' + pc['id'])
-            await pg.wait_for_function('window.TA && window.TA.ready', timeout=60000)
+            loaded = None
             for look in pc['looks']:
                 if not look.get('settings'):
                     continue
+                engine = look.get('engine') or pc['engine']   # a look can name its own engine
+                if engine != loaded:
+                    await pg.goto(base + '/' + engine + '?embed=' + pc['id'])
+                    await pg.wait_for_function('window.TA && window.TA.ready', timeout=60000)
+                    loaded = engine
                 await pg.evaluate('(s)=>{TA.apply(s);TA.play(false);}', look['settings'])
-                await pg.wait_for_timeout(1500 if pc['engine'].endswith('logo.html') else 200)
-                if pc['engine'].endswith('logo.html'):
+                await pg.wait_for_timeout(1500 if engine.endswith('logo.html') else 200)
+                if engine.endswith('logo.html'):
                     data = await pg.evaluate("()=>{const e=TALab.engine;e.setSize(1280);e.reset();const fps=+TALab.params.fps||12,t0=e.introLength()+1;for(let i=24;i>=0;i--)e.renderAt(t0-i/fps);return e.canvas.toDataURL('image/png');}")
                 else:
                     data = await pg.evaluate("(k)=>{const t=TA.loop*k;for(let i=6;i>=0;i--)TA.frame(Math.max(0,t-i/24));return TA.canvas.toDataURL('image/png');}", AT.get(pc['id'], 0.25))
