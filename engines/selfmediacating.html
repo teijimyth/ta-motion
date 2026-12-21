@@ -28,7 +28,7 @@ h1{font:700 13px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.08em;margin:0 
 .sub{color:var(--dim);margin:0 0 10px}
 h2{font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:16px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
 .row{display:grid;grid-template-columns:120px 1fr 38px;gap:8px;align-items:center;margin:3px 0}
-.row output{text-align:right;color:var(--dim)}input[type=range]{width:100%;accent-color:var(--acc)}
+.row output{text-align:right;color:var(--dim)}input[type=range]{width:100%;accent-color:var(--acc)}input[type=color]{width:100%;height:22px;padding:0;border:1px solid var(--line);background:none}
 .pair{display:flex;gap:6px;margin:4px 0}.pair>*{flex:1}
 textarea{width:100%;height:70px;background:#0c0d0f;color:var(--dim);border:1px solid var(--line);font:10px/1.3 ui-monospace,monospace;padding:6px}
 @media (max-width:820px){#stage{height:auto;overflow:visible}#app{grid-template-columns:1fr;height:auto}#views{flex-direction:column}#view,#view2{min-height:52vw}}
@@ -63,10 +63,14 @@ const GROUPS=[
  ["Layout",[["count","Labels",4,44,1,30],["big","Big ones",1,14,1,10],["sizeVar","Size variety",0,1,.01,.8],["stretch","Horizontal stretch",1,2.2,.01,1.5],["split","Split self / mediacating",0,1,.01,.3],["spread","Spread",.5,1.3,.01,1],["cards","Layouts per loop",1,3,1,2]]],
  ["Burnt colour",[["plate","Stroke thickness",.4,2,.01,1],["burn","Burnt variety",0,1,.01,.8],["speck","Burnt grain",0,1,.01,.5],["pink","Red in the letters",0,1,.01,.85],["shadow","Lavender shadow / blue halo",0,1,.01,.8]]],
  ["Texture",[["fry","Deep fry (recompression)",0,1,.01,.6],["sharp","Oversharpen",0,1,.01,.7],["sat","Blown-out colour",0,1,.01,.6],["gen","Times screenshotted",1,4,1,2]]],
- ["Motion",[["loop","Loop length (s)",4,16,.5,9],["conv","Converge length (s)",.5,5,.05,1.8],["pull","Vertigo (two layers)",0,1,.01,.7],["drift","Slide up and left",0,1,.01,.4],["flash","Background flashes",0,1,.01,1],["blue","Inverted blue blocks",0,1,.01,.7],["black","Black behind blue ones",0,1,.01,1],["wash","Pale wash blocks",0,1,.01,.7],["wipe","White wipes",0,1,.01,.7],["bars","Entry bars",0,1,.01,.6],["step","Choppiness (fps)",6,30,1,15]]]
+ ["Motion",[["loop","Loop length (s)",4,16,.5,9],["swarm","Swarm in (s)",0,4,.05,1.2],["conv","Converge length (s)",.5,5,.05,1.8],["pull","Vertigo (two layers)",0,1,.01,.7],["drift","Slide up and left",0,1,.01,.4],["step","Choppiness (fps)",6,30,1,15]]],
+ ["Boxes",[["blockN","How many boxes",0,30,1,30],["blockSize","Box size",.3,2,.01,1],["blockLife","Box hold time",.2,3,.01,1],["blockJit","Box jitter",0,3,.01,1],["blockStart","Boxes start late",0,.8,.01,0],["blue","Inverted blue blocks",0,1,.01,.7],["black","Black behind blue ones",0,1,.01,1],["wash","Pale wash blocks",0,1,.01,.7],["wipe","White wipes",0,1,.01,.7],["bars","Entry bars",0,1,.01,.6]]],
+ ["Flashes",[["flash","All flashes",0,1,.01,1],["flashLen","Flash length (s)",.2,3,.05,.95],["flashWash","Pale flash",0,1,.01,1],["flashIndigo","Colour flash",0,1,.01,1],["flashBlack","Black flash",0,1,.01,1],["flashGhost","Ghost block",0,1,.01,1]]]
 ];
 const DEF={};GROUPS.forEach(g=>g[1].forEach(s=>DEF[s[0]]=s[5]));
-const P=Object.assign({},DEF,{mode:'word',word:'self mediacating',seed:2107});
+const CDEF={cFlash:'#3020a0',cWash:'#fbe2fa'},CLAB={cFlash:'Flash colour',cWash:'Pale box colour'};
+const rgba=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+const P=Object.assign({},DEF,CDEF,{mode:'word',word:'self mediacating',seed:2107});
 const PRESETS={"self mediacating in the rebuild":{mode:'word'},"Reference rebuild (video text)":{mode:'ref',cards:1,loop:8},"self mediacating, no black or flashes":{mode:'word',black:0,flash:0},"self mediacating, extra fried":{mode:'word',fry:1,sharp:1,gen:3},"self mediacating, clean (no texture)":{mode:'word',fry:0,sharp:0,sat:0}};
 const REFW=["fermions","bosons","photon","W, Z","hadrons","leptons","muon","electron","exotic","baryons","mesons","pion","kaon","hyperons","nucleons","gluon","etc.","neutron","proton"];
 const sl=$('sliders');
@@ -74,9 +78,10 @@ GROUPS.forEach(([name,items])=>{const h=document.createElement('h2');h.textConte
   items.forEach(([id,label,min,max,step])=>{const r=document.createElement('div');r.className='row';
     r.innerHTML=`<label for="s_${id}">${label}</label><input type="range" id="s_${id}" min="${min}" max="${max}" step="${step}"><output id="o_${id}"></output>`;sl.appendChild(r);
     r.querySelector('input').addEventListener('input',e=>{P[id]=+e.target.value;sync();build();});});});
-function sync(){for(const k in DEF){$('s_'+k).value=P[k];$('o_'+k).textContent=(+P[k]).toFixed(P[k]%1?2:0);}$('word').value=P.word;$('json').value=JSON.stringify(P);$('lab1').textContent=P.mode==='ref'?'Rebuild of the video section (1:20 to 1:31)':'Same engine, word swapped';}
+{const h=document.createElement('h2');h.textContent='Colours';sl.appendChild(h);for(const k in CDEF){const r=document.createElement('div');r.className='row';r.innerHTML=`<label for="s_${k}">${CLAB[k]}</label><input type="color" id="s_${k}"><output></output>`;sl.appendChild(r);r.querySelector('input').addEventListener('input',e=>{P[k]=e.target.value;sync();lastKey='';});}}
+function sync(){for(const k in DEF){$('s_'+k).value=P[k];$('o_'+k).textContent=(+P[k]).toFixed(P[k]%1?2:0);}for(const k in CDEF)$('s_'+k).value=P[k];$('word').value=P.word;$('json').value=JSON.stringify(P);$('lab1').textContent=P.mode==='ref'?'Rebuild of the video section (1:20 to 1:31)':'Same engine, word swapped';}
 Object.keys(PRESETS).forEach(k=>{const o=document.createElement('option');o.textContent=k;$('preset').appendChild(o);});
-$('preset').onchange=e=>{Object.assign(P,DEF,PRESETS[e.target.value]);sync();build();};
+$('preset').onchange=e=>{Object.assign(P,DEF,CDEF,PRESETS[e.target.value]);sync();build();};
 $('word').oninput=e=>{P.word=e.target.value||'x';if(P.mode==='ref')P.mode='word';sync();build();};
 $('reseed').onclick=()=>{P.seed=Math.floor(Math.random()*1e6);sync();build();};
 $('bg').onchange=e=>{$('view').className=e.target.value;};
@@ -137,6 +142,7 @@ function build(){
     bigs.forEach((l,i)=>{const r=Math.floor(i/cols),cc=i%cols;l.x=W*(.5+(cc-.5)*.5*P.spread+(R()-.5)*.22*P.spread)-l.w/2+(r%2?40:-30);l.y=H*(.5+((r+.5)/rows-.5)*.9*P.spread+(R()-.5)*.08)-l.h/2;});
     labs.filter(l=>!l.big).forEach(l=>{l.x=W*(.5+(R()-.5)*1.02*P.spread)-l.w/2;l.y=H*(.5+(R()-.5)*1.0*P.spread)-l.h/2;});
     for(const l of labs){l.x=Math.max(-l.pad,Math.min(W-l.w+l.pad,l.x));l.y=Math.max(-l.pad,Math.min(H-l.h+l.pad,l.y));l.k=.25+R()*.75;l.dx=-(20+R()*90);l.dy=-(10+R()*120)*(l.y>H*.5?1:.35);}
+    const R2=rng(P.seed+c*131+17);for(const l of labs){l.o=l.big?.3+R2()*.7:R2()*.75;const an=R2()*Math.PI*2,dd=120+R2()*260;l.sx=Math.cos(an)*dd;l.sy=Math.sin(an)*dd*.6;}
     labs.sort((a,b)=>a.px-b.px);
     // blocks for the converge: inverted (blue glow) ones lean top-left, wipes lean right
     const blocks=[];for(let i=0;i<30;i++){const k=R(),kind=k<.45?0:k<.6?1:2,w=(140+R()*380),h=28+Math.floor(R()*5)*26,x=kind===2?W*.3+R()*W*.75-60:R()*W*.62-60,y=kind===2?Math.floor(R()*H/26)*26-10:Math.floor(R()*H*.62/26)*26-10;blocks.push({kind,x,y,w,h,t0:kind===1?R()*.3:.03+R()*.85,life:.15+R()*.6});}
@@ -146,13 +152,14 @@ function build(){
   lastKey='';
 }
 const S=mk(),sg=S.getContext('2d'),I=mk(),ig=I.getContext('2d');let lastKey='';
-function drawField(c,u){
+function drawField(c,u,a=1){
   const e=u*u*(3-2*u);
   sg.clearRect(0,0,W,H);ig.clearRect(0,0,W,H);ig.fillStyle=`rgba(0,0,0,${P.black})`;ig.fillRect(0,0,W,H);
   // big labels shrink toward the middle while the small ones grow: the two layers slide against each other
   const sA=1-.24*P.pull*e,sB=1+.42*P.pull*e,ax=W*.42,ay=H*.5,bx=W*.3,by=H*.32;
   for(const l of c.labs){const s=l.big?sA:sB,ox=l.big?ax:bx,oy=l.big?ay:by,w=l.w*s,h=l.h*s;
     const x=Math.round(ox+(l.x-ox)*s+l.dx*P.drift*e*(l.big?.5:1)),y=Math.round(oy+(l.y-oy)*s+l.dy*P.drift*e*(l.big?.4:1));
+    if(a<1){const v=(a-l.o*.6)/.4;if(v<=0)continue;const q=1-Math.pow(1-Math.min(1,v),3),z=.45+.55*q;sg.drawImage(l.n,Math.round(x+l.sx*(1-q)+w*(1-z)/2),Math.round(y+l.sy*(1-q)+h*(1-z)/2),w*z,h*z);continue;}
     sg.drawImage(l.n,x,y,w,h);if(u>0)ig.drawImage(l.i,x,y,w,h);}
 }
 // ---------- texture: recompress in 8x8 blocks with chroma at half size, oversharpen, recompress again off-grid
@@ -196,34 +203,35 @@ function fry(){
 }
 function render(t){
   const N=cards.length;if(!N)return;const D=P.loop/N,ci=Math.min(N-1,Math.floor(t/D+1e-6)),c=cards[ci],tl=t-ci*D,ts=Math.floor(tl*P.step+1e-6)/P.step,stepN=Math.round(ts*P.step);
-  const BAR=P.bars>0?.3:0,CONV=Math.min(P.conv,D*.6),GAP=.2,FL=P.flash>0?.95:0,t1=D-CONV-GAP,hold=ts>=BAR&&ts<t1-FL,blank=ts>=D-GAP;
+  const BAR=P.bars>0?.3:0,CONV=Math.min(P.conv,D*.6),GAP=.2,t1=D-CONV-GAP,SW=Math.max(0,Math.min(P.swarm,t1-BAR)),FL=P.flash>0?Math.max(0,Math.min(P.flashLen,t1-BAR-SW)):0,hold=ts>=BAR+SW&&ts<t1-FL,blank=ts>=D-GAP;
   const key=hold?'h'+ci:blank?'b':ci+'|'+stepN;if(key===lastKey)return;lastKey=key;
   const R=rng(500+ci*31+stepN*77);
   if(blank)sg.clearRect(0,0,W,H);
   else if(ts<BAR){sg.clearRect(0,0,W,H);const p=Math.floor(ts/BAR*3);sg.fillStyle='#000';sg.globalAlpha=P.bars;for(const b of c.bars)if((b.p+p)%3!==0)sg.fillRect(b.x,b.y,b.w,b.h);sg.globalAlpha=1;}
+  else if(SW>0&&ts<BAR+SW)drawField(c,0,(ts-BAR)/SW);
   else if(hold)drawField(c,0);
-  else if(ts<t1){
+  else if(ts<t1&&FL>0){
     // the background turns over before anything moves: pale wash, indigo, black, back to nothing
     const f=(ts-(t1-FL))/FL;drawField(c,0);sg.save();sg.globalCompositeOperation='destination-over';
-    if(f<.2){sg.fillStyle=`rgba(205,196,245,${.75*P.flash})`;for(let i=0;i<5;i++)sg.fillRect(Math.floor(R()*4)*W/4,Math.floor(R()*5)*H/5,W*(.25+R()*.5),H*(.2+R()*.3));}
-    else if(f<.42){sg.fillStyle=`rgba(48,32,160,${P.flash})`;sg.fillRect(0,0,W,H);}
-    else if(f<.85){sg.fillStyle=`rgba(0,0,0,${P.flash})`;sg.fillRect(0,0,W,H);}
+    if(f<.2){sg.fillStyle=`rgba(205,196,245,${.75*P.flash*P.flashWash})`;for(let i=0;i<5;i++)sg.fillRect(Math.floor(R()*4)*W/4,Math.floor(R()*5)*H/5,W*(.25+R()*.5),H*(.2+R()*.3));}
+    else if(f<.42){sg.fillStyle=rgba(P.cFlash,P.flash*P.flashIndigo);sg.fillRect(0,0,W,H);}
+    else if(f<.85){sg.fillStyle=`rgba(0,0,0,${P.flash*P.flashBlack})`;sg.fillRect(0,0,W,H);}
     sg.restore();
-    if(f>=.2&&f<.85){// a block on the right where the labels drop to a ghost
+    if(f>=.2&&f<.85&&P.flashGhost>0){// a block on the right where the labels drop to a ghost
       const x=W*(.5+R()*.12),y=H*(.1+R()*.2),w=W-x,h=H*(.5+R()*.3);const gcv=mk(),g2=gcv.getContext('2d');g2.drawImage(S,0,0);
-      sg.clearRect(x,y,w,h);sg.fillStyle=f<.42?`rgba(48,32,160,${P.flash})`:`rgba(70,90,95,${P.flash})`;sg.fillRect(x,y,w,h);sg.globalAlpha=.22;sg.filter=f<.42?'none':'invert(1)';sg.drawImage(gcv,x+6,y+4,w,h,x,y,w,h);sg.filter='none';sg.globalAlpha=1;}
+      sg.clearRect(x,y,w,h);sg.fillStyle=f<.42?rgba(P.cFlash,P.flash*P.flashGhost):`rgba(70,90,95,${P.flash*P.flashGhost})`;sg.fillRect(x,y,w,h);sg.globalAlpha=.22;sg.filter=f<.42?'none':'invert(1)';sg.drawImage(gcv,x+6,y+4,w,h,x,y,w,h);sg.filter='none';sg.globalAlpha=1;}
   }
   else{const u=(ts-t1)/CONV;drawField(c,u);
-    for(const b of c.blocks){if(u<b.t0)continue;const jx=Math.round((R()-.5)*16),jy=Math.round((R()-.5)*8)*2,x=b.x+jx,y=b.y+jy;
-      if(b.kind===0){if(u>b.t0+b.life||b.t0>P.blue*1.3)continue;sg.clearRect(x,y,b.w,b.h);sg.drawImage(I,x,y,b.w,b.h,x,y,b.w,b.h);}
-      else if(b.kind===1){if(u>b.t0+.18||b.t0>P.wash*.6)continue;sg.clearRect(x,y,b.w*1.3,b.h*1.6);sg.fillStyle='rgba(251,226,250,.92)';sg.fillRect(x,y,b.w*1.3,b.h*1.6);}
-      else{if(b.t0>.15+P.wipe)continue;sg.clearRect(x,y,b.w*(1+u),b.h*(1+u*1.5));}}
+    let bi=0;for(const b of c.blocks){const on=bi++<P.blockN,t0=P.blockStart+(1-P.blockStart)*b.t0,jx=Math.round((R()-.5)*16*P.blockJit),jy=Math.round((R()-.5)*8*P.blockJit)*2;if(!on||u<t0)continue;const bw=b.w*P.blockSize,bh=b.h*P.blockSize,x=b.x+jx,y=b.y+jy;
+      if(b.kind===0){if(u>t0+b.life*P.blockLife||b.t0>P.blue*1.3)continue;sg.clearRect(x,y,bw,bh);sg.drawImage(I,x,y,bw,bh,x,y,bw,bh);}
+      else if(b.kind===1){if(u>t0+.18*P.blockLife||b.t0>P.wash*.6)continue;sg.clearRect(x,y,bw*1.3,bh*1.6);sg.fillStyle=rgba(P.cWash,.92);sg.fillRect(x,y,bw*1.3,bh*1.6);}
+      else{if(b.t0>.15+P.wipe)continue;sg.clearRect(x,y,bw*(1+u),bh*(1+u*1.5));}}
     if(u>.82&&P.wipe>0){const k=(u-.82)/.18;sg.clearRect(W*(1-k*1.1),0,W,H);sg.clearRect(0,H*(1-k),W,H);}
   }
   ctx.clearRect(0,0,W,H);ctx.globalAlpha=1;ctx.filter='none';
   if(P.fry>0||P.sharp>0||P.sat>0)fry();else ctx.drawImage(S,0,0);
 }
-window.frame=t=>{lastKey='';render(t);};window.P=P;window.apply=o=>{Object.assign(P,DEF,o);sync();build();};
+window.frame=t=>{lastKey='';render(t);};window.P=P;window.apply=o=>{Object.assign(P,DEF,CDEF,o);sync();build();};
 Object.defineProperty(window,'LOOP',{get:()=>P.loop});
 document.fonts.load('40px Qs').then(()=>{build();sync();window.ready=true;
   if(!new URLSearchParams(location.search).has('still'))requestAnimationFrame(function loop(now){const dt=Math.min(.1,(now-last)/1000||0);last=now;if(playing){clock=(clock+dt)%P.loop;render(clock);}requestAnimationFrame(loop);});});
@@ -245,6 +253,7 @@ html.embed #out{visibility:visible!important;position:fixed!important;left:0!imp
       if(document.getElementById('word'))ex.push({key:'word',label:'Word',type:'text'});
       [['style','Layout'],['font','Font']].forEach(([id,label])=>{const s=document.getElementById(id);if(s&&s.tagName==='SELECT'&&id in window.P)ex.push({key:id,label,type:'select',options:[...s.options].map(o=>({value:o.value,label:o.textContent.replace(/^[^:]*:\s*/,'')}))});});
       [['fillA','Fill A'],['fillB','Fill B'],['glowC','Glow']].forEach(([id,label])=>{if(document.getElementById(id)&&id in window.P)ex.push({key:id,label,type:'color'});});
+      if(typeof CDEF!=='undefined')g.push({group:'Colours',items:Object.keys(CDEF).map(k=>({key:k,label:CLAB[k],type:'color'}))});
       if(ex.length)g.unshift({group:'Type and colour',items:ex});if(len.length)g.unshift({group:'Length',items:len});return g;},
     set(k,v){const r=document.getElementById('s_'+k)||document.getElementById(k);if(!r)return;r.value=v;r.dispatchEvent(new Event(r.tagName==='SELECT'?'change':'input'));},
     reshuffle(){document.getElementById('reseed').click();},

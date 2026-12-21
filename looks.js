@@ -17,9 +17,9 @@ window.TA_LOOKS = [
     { n: "04", role: "alternate" }
   ] },
   { id: "smc", name: "selfmediacating", engine: "engines/selfmediacating.html", alternates: true, looks: [
-    { n: "01", role: "select", settings: {"count":30,"big":11,"sizeVar":0.89,"stretch":1.61,"split":0.3,"spread":0.75,"cards":2,"plate":1.05,"burn":0.8,"speck":0.76,"pink":0.82,"shadow":0.46,"fry":0.88,"sharp":0.7,"sat":0.79,"gen":4,"loop":6,"conv":3.55,"pull":0.79,"drift":0.69,"flash":0,"blue":0.7,"black":0,"wash":0.73,"wipe":0.7,"bars":0.6,"step":18,"mode":"word","word":"self mediacating","seed":2107} },
-    { n: "02", role: "alternate" },
-    { n: "03", role: "alternate" },
+    { n: "01", role: "select", settings: {"count":30,"big":11,"sizeVar":0.89,"stretch":1.61,"split":0.3,"spread":0.75,"cards":2,"plate":1.05,"burn":0.8,"speck":0.76,"pink":0.82,"shadow":0.46,"fry":0.88,"sharp":0.7,"sat":0.79,"gen":4,"loop":6,"conv":3.55,"pull":0.79,"drift":0.69,"flash":0,"blue":0.7,"black":0,"wash":0.73,"wipe":0.7,"bars":0.6,"step":18,"mode":"word","word":"self mediacating","seed":2107,"swarm":0} },
+    { n: "02", role: "alternate", settings: {"count":30,"big":12,"sizeVar":0.83,"stretch":1.65,"split":0.3,"spread":0.94,"cards":2,"plate":0.96,"burn":0.8,"speck":0.5,"pink":0.85,"shadow":0.8,"fry":0.62,"sharp":0.7,"sat":0.7,"gen":4,"loop":6.5,"conv":1.8,"pull":0.87,"drift":0.56,"flash":1,"blue":0.7,"black":0.52,"wash":0.4,"wipe":0.23,"bars":0.37,"step":15,"mode":"word","word":"self mediacating","seed":2107,"swarm":0} },
+    { n: "03", role: "alternate", settings: {"count":30,"big":10,"sizeVar":0.95,"stretch":1.59,"split":0.57,"spread":0.67,"cards":1,"plate":1,"burn":0.96,"speck":0.76,"pink":0.85,"shadow":0.8,"fry":1,"sharp":1,"sat":1,"gen":4,"loop":8,"swarm":1.2,"conv":1.8,"pull":1,"drift":1,"step":15,"blockN":4,"blockSize":0.78,"blockLife":0.84,"blockJit":1.33,"blockStart":0.1,"blue":0.95,"black":0.49,"wash":0.7,"wipe":0.7,"bars":0.6,"flash":1,"flashLen":0.55,"flashWash":1,"flashIndigo":1,"flashBlack":0.4,"flashGhost":1,"cFlash":"#ffffff","cWash":"#fbe2fa","mode":"word","word":"self mediacating","seed":2107} },
     { n: "04", role: "alternate" }
   ] },
   { id: "sunborn", name: "Logo animation", tag: "Sunborn", engine: "engines/logo.html", looks: [
