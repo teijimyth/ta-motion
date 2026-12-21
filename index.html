@@ -176,7 +176,7 @@ footer{height:calc(120*var(--u) + 40px)}
 const SLIDERS={dopa:['Fragments','Scale contrast','Glow','Datamosh','Pixel crunch','Cut length'],adhd:['Lines per card','Colour vomit','Black letters','Glow size','Broken blinds','Scroll into frame'],smc:['Labels','Horizontal stretch','Deep fry','Oversharpen','Vertigo','Blue blocks'],logo:['Bulb grid','Decay','Blank patches','Outline','Glow','Drift']};
 const PIECES=window.TA_LOOKS.map(p=>Object.assign({sliders:SLIDERS[p.id]||SLIDERS.logo},p));
 const state={look:{},bg:{},adjust:null,custom:{},dirty:{},mode:'auto'};let io=null,heroOn=true,busy=false;const want=e=>e.vis&&!document.hidden&&!heroOn;
-PIECES.forEach(p=>{state.look[p.id]=0;state.bg[p.id]='#ffffff';});
+PIECES.forEach(p=>{state.look[p.id]=0;state.bg[p.id]=p.bg||'#ffffff';});
 const $=s=>document.querySelector(s);
 const el=(tag,attrs={},kids=[])=>{const n=document.createElement(tag);for(const k in attrs){if(k==='text')n.textContent=attrs[k];else if(k==='on')for(const e in attrs.on)n.addEventListener(e,attrs.on[e]);else if(attrs[k]===true)n.setAttribute(k,'');else if(attrs[k]!==false&&attrs[k]!=null)n.setAttribute(k,attrs[k]);}for(const c of [].concat(kids))if(c)n.append(c);return n;};
 let nt=0;function note(t,stay){const n=$('#note');n.textContent=t;n.hidden=false;clearTimeout(nt);if(!stay)nt=setTimeout(()=>{n.hidden=true;},3600);}
@@ -216,7 +216,7 @@ function piece(p){
   fr.addEventListener('load',()=>{let n=0;const t=setInterval(()=>{let ta=null;try{ta=fr.contentWindow.TA;}catch(_){}
     if(ta&&ta.ready){clearInterval(t);e.ta=ta;show(p);if(state.adjust===p.id)panel();}else if(++n>400)clearInterval(t);},100);});
   sec.append(box);
-  const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.name}),el('span',{class:'num',text:cur.n})]);
+  const name=el('div',{class:'name lab'},[el('span',{class:'med',text:p.tag?p.name+' · '+p.tag:p.name}),el('span',{class:'num',text:cur.n})]);
   const setBg=c=>{state.bg[p.id]=c;sec.style.setProperty('--bg',c==='transparent'?'#fff':c);sec.classList.toggle('clear',c==='transparent');sec.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));};
   const bg=el('div',{class:'capsule lab',role:'group','aria-label':'Background colour'},[el('span',{class:'k',text:'Background'}),
     el('button',{class:'sw w','data-c':'#ffffff','aria-label':'White','aria-pressed':String(state.bg[p.id]==='#ffffff'),on:{click:()=>setBg('#ffffff')}}),
