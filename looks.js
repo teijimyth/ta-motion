@@ -31,4 +31,4 @@ window.TA_LOOKS = [
 ];
 
 // The full animation at the top of the page (the reel). Paste the line from its Adjust panel's "Copy settings" here.
-window.TA_HERO = {"speed":1,"melt":1.85,"step":8,"strip":2.35,"offset":1,"slivers":0.2,"slide":0.85,"radius":1,"push":1,"spring":1,"scroll":2.7,"ease":2.5};
+window.TA_HERO = {"fps":12,"speed":1,"melt":1.85,"step":8,"strip":2.35,"offset":1,"slivers":0.2,"slide":0.85,"radius":1,"push":1,"spring":1,"scroll":2.7,"ease":2.5};

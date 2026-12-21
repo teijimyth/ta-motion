@@ -280,9 +280,9 @@ function drag(pn,h){let sx=0,sy=0,ox=0,oy=0,on=false;
 const cv=$('#reel'),cx=cv.getContext('2d'),buf=document.createElement('canvas'),bx=buf.getContext('2d'),REEL=['dopa','adhd','smc'].map(id=>PIECES.find(p=>p.id===id)).filter(Boolean);
 const still={};REEL.forEach(p=>{const im=new Image();im.src=posterOf(p,p.looks[0]);still[p.id]=im;});
 // Reel settings. Defaults live in looks.js (TA_HERO); the reel's own Adjust panel changes them live.
-const HERO_DEF={speed:1,melt:1,step:12,strip:1,offset:1,slivers:.35,slide:1,radius:1,push:1,spring:1,scroll:1,ease:7},HS=Object.assign({},HERO_DEF,window.TA_HERO||{});
-let clock=0,target=0,prev=0,touches=[],lastX=0,lastY=0,lastT=0;const drawnAt={};
-function size(){const r=cv.getBoundingClientRect(),d=Math.min(1.5,devicePixelRatio||1);cv.width=buf.width=Math.round(r.width*d);cv.height=buf.height=Math.round(r.height*d);}
+const HERO_DEF={fps:12,speed:1,melt:1,step:12,strip:1,offset:1,slivers:.35,slide:1,radius:1,push:1,spring:1,scroll:1,ease:7},HS=Object.assign({},HERO_DEF,window.TA_HERO||{});
+let clock=0,target=0,prev=0,touches=[],lastX=0,lastY=0,lastT=0,lastSig='',wasTouched=false;const drawnAt={};
+function size(){lastSig='';const r=cv.getBoundingClientRect(),d=Math.min(1.5,devicePixelRatio||1);cv.width=buf.width=Math.round(r.width*d);cv.height=buf.height=Math.round(r.height*d);}
 addEventListener('resize',size);
 const span=p=>{const ta=eng[p.id].ta;return Math.max(HS.melt*2.2,ta&&ta.card||3);};   // one arrangement of each piece
 function plan(){let t=0;const segs=REEL.map(p=>{const d=span(p),s={p,start:t,d};t+=d-HS.melt;return s;});return{segs,T:t};}
@@ -304,7 +304,7 @@ $('#hero').addEventListener('pointermove',e=>{if(state.mode!=='cursor')return;co
   if(Math.hypot(vx,vy)<.03)return;touches.push({x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,vx:Math.max(-1.6,Math.min(1.6,vx)),vy:Math.max(-1.6,Math.min(1.6,vy)),life:1});if(touches.length>28)touches.shift();});
 // one piece at its own time, fitted to the screen, onto the given context. o.oy slides the whole layer; o.rows draws only those strips; o.clip = [x0,x1] keeps it inside a column
 function put(g,p,t,o){o=o||{};const e=eng[p.id];let src=still[p.id],sw=src.naturalWidth,sh=src.naturalHeight;
-  if(e.ta&&e.box.classList.contains('live')){const fps=e.ta.fps||24,f=Math.max(0,Math.floor(t*fps));if(drawnAt[p.id]!==f){try{e.ta.frame(f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
+  if(e.ta&&e.box.classList.contains('live')){const fps=Math.min(e.ta.fps||24,HS.fps),f=Math.max(0,Math.floor(t*fps));if(drawnAt[p.id]!==f){try{(e.ta.draw||e.ta.frame).call(e.ta,f/fps);}catch(_){}drawnAt[p.id]=f;}src=e.ta.canvas;sw=src.width;sh=src.height;}
   if(!sw)return;const W=buf.width,H=buf.height,s=Math.min(W/sw,H/sh),w=sw*s,h=sh*s,x0=(W-w)/2,y0=(H-h)/2+(o.oy||0);
   if(o.clip){g.save();g.beginPath();g.rect(o.clip[0],0,o.clip[1]-o.clip[0],H);g.clip();}
   if(!o.rows)g.drawImage(src,x0,y0,w,h);
@@ -313,10 +313,14 @@ function put(g,p,t,o){o=o||{};const e=eng[p.id];let src=still[p.id],sw=src.natur
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)/1000||0);prev=now;if(!heroOn||document.hidden||busy)return;
   const {segs,T}=plan();
   if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;target=Math.max(0,Math.min(.9995,scrollY/Math.max(1,max)))*T;clock+=(target-clock)*(1-Math.exp(-dt*HS.ease));}else clock=(clock+dt)%T;
-  const W=buf.width,H=buf.height;bx.clearRect(0,0,W,H);
+  const W=buf.width,H=buf.height;
   // which piece is on, and are we inside the overlap with the one before it?
   let i=0;for(let k=0;k<segs.length;k++)if(clock>=segs[k].start)i=k;const a=segs[i],tl=clock-a.start,b=segs[(i+segs.length-1)%segs.length];
-  if(tl>=HS.melt||(state.mode==='scroll'&&i===0))put(bx,a.p,tl);
+  // only redraw when the picture would change: a new engine frame, a new melt step, or the pointer at work
+  const melting=!(tl>=HS.melt||(state.mode==='scroll'&&i===0)),fA=Math.floor(tl*Math.min(eng[a.p.id].ta&&eng[a.p.id].ta.fps||24,HS.fps)),sig=i+':'+fA+':'+(melting?Math.floor(tl*HS.step)+':'+Math.floor((b.d-HS.melt+tl)*HS.fps):'')+':'+W+'x'+H+':'+(eng[a.p.id].ta?1:0);
+  if(sig===lastSig&&!(state.mode==='cursor'&&touches.length)&&!wasTouched)return;lastSig=sig;wasTouched=state.mode==='cursor'&&touches.length>0;
+  bx.clearRect(0,0,W,H);
+  if(!melting)put(bx,a.p,tl);
   else{ // the melt, as the reference video does it: nothing is wiped. The old piece keeps playing and scrolls up and out, while the new one
     // shows through a column in the middle that widens, in thin strips that arrive at different moments and land a little off-place.
     // Both are see-through, so they pile on top of each other. Loose slivers of the new piece float up ahead of it. Re-cut in steps, not smoothly.
@@ -339,7 +343,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)
     touches=touches.filter(t=>t.life>0);}}
 document.querySelectorAll('#modes button[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 // the reel's own Adjust panel
-const HERO_CTL=[['Reel',[['speed','Speed',.5,2,.05],['melt','Overlap between pieces (s)',.2,2,.05]]],
+const HERO_CTL=[['Reel',[['speed','Speed',.5,2,.05],['fps','Frames per second',6,24,1],['melt','Overlap between pieces (s)',.2,2,.05]]],
   ['Melt',[['step','Re-cuts per second',4,30,1],['strip','Strip height',.3,3,.05],['offset','Strips land off-place',0,3,.05],['slivers','Slivers showing through',0,1,.01],['slide','Slide up',0,3,.05]]],
   ['Cursor',[['radius','Reach',.3,3,.05],['push','Push strength',0,3,.05],['spring','Spring back speed',.3,4,.05]]],
   ['Scroll',[['scroll','Scroll distance',.4,3,.05],['ease','Smoothing (lower is smoother)',1.5,14,.5]]]];
