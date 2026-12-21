@@ -131,6 +131,8 @@ footer{height:calc(120*var(--u) + 40px)}
 .piece.clear .frame,.piece.clear .thumb .p.live{background:repeating-conic-gradient(#e6e6e6 0 25%,#fff 0 50%) 0 0/20px 20px}
 #panel input[type=text]{font:inherit;font-size:11px;border:0;background:var(--cap);border-radius:6px;padding:4px 6px;width:130px}
 #heroAdjust{position:absolute;right:calc(28*var(--u) + 14px);bottom:calc(28*var(--u) + 14px);z-index:5;background:#000;color:#fff;border-radius:var(--r);padding:calc(10*var(--u) + 6px) calc(16*var(--u) + 6px)}
+#compat{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:15;background:#000;color:#fff;border-radius:var(--r);padding:7px 8px 7px 14px;font-size:12px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 32px)}
+#compat button{color:#fff;font-size:15px;line-height:1;padding:2px 6px}
 .frame{position:relative}
 .frame iframe,.frame .poster{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .frame .poster{object-fit:contain}.frame.live .poster{visibility:hidden}
@@ -296,7 +298,7 @@ function heroGive(p){const e=eng[p.id];if(!e.ta||!e.own)return;const own=e.own;e
 let paceT=0;function repace(){clearTimeout(paceT);paceT=setTimeout(()=>{if(heroOn)REEL.forEach(heroTake);fitScroll();lastSig='';buildCache();},180);}
 // The engines are too heavy to draw the reel live at a steady rate (a Dopamining frame can take a tenth of a second), so each piece's
 // stretch of the reel is rendered once in the background and kept as pictures; the reel then plays those. Until a frame is ready it is drawn live.
-const cache={};let building=false;
+const cache={};let building=false,cacheOff=false;const CACHE_W=matchMedia('(max-width:760px),(pointer:coarse)').matches?480:960;   // phones keep smaller pictures
 // Rendered reel frames are also kept in the visitor's browser (IndexedDB), so only the first visit has to render them.
 // They are stored under a key made from the piece's settings, the reel settings and the engine file, so any change makes a fresh set.
 const store=(()=>{let dbp=null;
@@ -312,18 +314,18 @@ async function saveStored(p,c){if(c.stored||c.saving)return;c.saving=true;
     for(const fr of c.list){if(cache[p.id]!==c)return;const b=c.frames[fr];cv2.width=b.width;cv2.height=b.height;g.clearRect(0,0,b.width,b.height);g.drawImage(b,0,0);
       const blob=await new Promise(r=>cv2.toBlob(r,'image/webp',.95));if(!blob)return;await store.put(p.id+'|f|'+String(fr).padStart(5,'0'),{fr,blob});await new Promise(r=>setTimeout(r,30));}
     await store.put(p.id+'|meta',{key:c.key,n:c.list.length});c.stored=true;}catch(err){console.warn('[ta] reel store',err);}finally{c.saving=false;}}
-const cacheKey=p=>{const e=eng[p.id];let v=0;try{v=e.fr.contentDocument.documentElement.innerHTML.length;}catch(_){}return JSON.stringify([e.src,v,stretched(e.ta.kind,e.own),HS.fps,Math.round(span(p)*100),Math.round(from(p)*100)]);};
+const cacheKey=p=>{const e=eng[p.id];let v=0;try{v=e.fr.contentDocument.documentElement.innerHTML.length;}catch(_){}return JSON.stringify([CACHE_W,e.src,v,stretched(e.ta.kind,e.own),HS.fps,Math.round(span(p)*100),Math.round(from(p)*100)]);};
 const cached=p=>{const c=cache[p.id];return !!c&&c.at>=c.list.length;};
-async function buildCache(){if(building)return;building=true;
+async function buildCache(){if(building||cacheOff||!window.createImageBitmap)return;building=true;
   try{for(const p of REEL){const e=eng[p.id];if(!heroOn||busy||!e.ta||!e.own||!e.box.classList.contains('live'))continue;const key=cacheKey(p);let c=cache[p.id];
       if(!c||c.key!==key){if(c)c.frames.forEach(b=>b&&b.close&&b.close());c=cache[p.id]={key,frames:[],fps:Math.min(e.ta.fps||24,HS.fps),at:0,list:[]};const L=e.ta.loop||1e9,nL=Math.max(1,Math.floor(L*c.fps)),f0=Math.floor(from(p)*c.fps),n=Math.ceil(span(p)*c.fps)+2;for(let k=0;k<n;k++){const fr=(f0+k)%nL;if(!c.list.includes(fr))c.list.push(fr);}
         await loadStored(p,c);}
       while(c.at<c.list.length){if(!heroOn||busy||!e.own||cache[p.id]!==c||cacheKey(p)!==key)return;const fr=c.list[c.at];
-        e.ta.frame(fr/c.fps);drawnAt[p.id]=-1;const src=e.ta.canvas,w=Math.min(src.width,960),h=Math.round(src.height*w/src.width);
+        e.ta.frame(fr/c.fps);drawnAt[p.id]=-1;const src=e.ta.canvas,w=Math.min(src.width,CACHE_W),h=Math.round(src.height*w/src.width);
         c.frames[fr]=await createImageBitmap(src,{resizeWidth:w,resizeHeight:h,resizeQuality:'medium'});c.at++;lastSig='';await new Promise(r=>setTimeout(r,0));}
       if(cache[p.id]===c&&c.at>=c.list.length)saveStored(p,c);}}
-  catch(err){console.warn('[ta] reel cache',err);}finally{building=false;}
-  if(heroOn&&REEL.some(p=>!cached(p)))setTimeout(buildCache,900);}
+  catch(err){console.warn('[ta] reel cache',err);cacheOff=true;}finally{building=false;}
+  if(heroOn&&!cacheOff&&REEL.some(p=>!cached(p)))setTimeout(buildCache,900);}
 // the hero owns the engines while it fills the screen; below it, each piece plays by itself
 function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;for(const k in drawnAt)delete drawnAt[k];REEL.forEach(on?heroTake:heroGive);Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
 addEventListener('scroll',heroCheck,{passive:true});addEventListener('resize',heroCheck);
@@ -391,6 +393,9 @@ function heroPanel(){const pn=$('#panel'),keep=pn.style.cssText,was=[...pn.query
     el('div',{class:'two'},[el('button',{text:'Copy settings',on:{click:()=>copy(JSON.stringify(HS),'Reel settings copied.')}}),el('button',{text:'Close',on:{click:()=>{state.adjust=null;panel();}}})]));}
 $('#heroAdjust').addEventListener('click',()=>{state.adjust=state.adjust==='hero'?null:'hero';panel();});
 size();setMode('auto');requestAnimationFrame(frame);
+
+// ---------- a quiet note where the browser cannot draw every effect (Safari does not support canvas filters, which the blurs and inverted blocks use)
+if(!('filter' in CanvasRenderingContext2D.prototype)){const n=el('div',{id:'compat',role:'note'},[el('span',{text:'Some effects only show fully in Chrome or Edge.'}),el('button',{'aria-label':'Dismiss',text:'×',on:{click:()=>n.remove()}})]);document.body.append(n);}
 
 // ---------- side navigation
 $('#navToggle').addEventListener('click',e=>{const o=$('#nav').classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(o));});
