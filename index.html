@@ -188,6 +188,7 @@ async function save(p,kind){const e=eng[p.id],cur=p.looks[state.look[p.id]];
   if(!e.ta)return note('This animation is still loading. Try again in a moment.');
   if(kind==='webm'&&!(await TAExport.canAlpha()))return note('This browser cannot make transparent WebM. Use Chrome or Edge.');
   const clear=state.bg[p.id]==='transparent',bg=clear?null:state.bg[p.id],edited=!!state.dirty[p.id];
+  if(e.own)heroGive(p);
   busy=true;const label={video:'video',gif:'GIF',webm:'transparent WebM'}[kind];note('Making the '+label+'… 0%',true);
   try{const r=await TAExport.run(e.ta,kind,{bg,onProgress:v=>note('Making the '+label+'… '+Math.round(v*100)+'%',true)});
     const stamp=new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','-'),base=('TA-'+(p.tag?'logo-'+p.tag:p.name)+'-'+(edited?'edited-'+stamp:cur.n)).replace(/\s+/g,'-')+(kind==='webm'?'-alpha':'');
@@ -199,14 +200,14 @@ async function save(p,kind){const e=eng[p.id],cur=p.looks[state.look[p.id]];
     document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
     note('Saved '+file+' ('+(blob.size/1048576).toFixed(1)+' MB)'+(edited?', with its settings inside.':'.')+(kind==='video'&&clear&&r.ext==='mp4'?' MP4 cannot be see-through, so it is on white.':''));}
   catch(err){console.error(err);note('That export did not work: '+(err&&err.message||err));}
-  finally{busy=false;e.ta.play(want(e));}}
+  finally{busy=false;e.ta.play(want(e));if(heroOn)heroTake(p);}}
 
 // ---------- pieces: each section is built once; changing the look only hands the engine a new settings line
 const eng={};
 function show(p){const e=eng[p.id],l=p.looks[state.look[p.id]],s=state.custom[p.id]||l.settings,src=l.engine||p.engine;
   if(e.src!==src){e.src=src;e.ta=null;e.box.classList.remove('live');e.fr.src=src+'?embed='+p.id;if(state.adjust===p.id)panel();return;}   // this look runs on a different engine: load it, then come back here
   if(!e.ta||!s)return;state.dirty[p.id]=!!state.custom[p.id];mark(p);
-  try{const done=e.ta.apply(s);e.ta.play(want(e));Promise.resolve(done).then(()=>e.box.classList.add('live'));}catch(err){console.error('[ta] '+p.id,err);}}
+  try{const done=e.ta.apply(s);e.ta.play(want(e));e.own=null;Promise.resolve(done).then(()=>{e.box.classList.add('live');if(heroOn&&typeof heroTake==='function')heroTake(p);});}catch(err){console.error('[ta] '+p.id,err);}}
 function mark(p){const sec=document.getElementById(p.id);if(sec)sec.querySelector('.name .num').textContent=p.looks[state.look[p.id]].n+(state.dirty[p.id]?' · edited':'');}
 function piece(p){
   const cur=p.looks[state.look[p.id]],sec=el('section',{class:'piece',id:p.id,'aria-label':p.name+(p.tag?' '+p.tag:''),style:'--bg:'+state.bg[p.id]});
@@ -245,8 +246,9 @@ Object.values(eng).forEach(e=>vio.observe(e.box));
 document.addEventListener('visibilitychange',()=>Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));}));
 
 // ---------- adjust panel (floats, drags)
+const own=e=>e.own||e.ta.settings();
 const fmt=(c,v)=>c.step>=1?String(Math.round(v)):(+v).toFixed(2);
-function control(p,e,c,v){const id='ad-'+p.id+'-'+c.key,changed=val=>{e.ta.set(c.key,val);state.dirty[p.id]=true;mark(p);};
+function control(p,e,c,v){const id='ad-'+p.id+'-'+c.key,changed=val=>{if(e.own)heroGive(p);e.ta.set(c.key,val);state.dirty[p.id]=true;mark(p);};
   if(c.type==='range'){const o=el('output',{for:id,text:fmt(c,v)});
     return el('label',{for:id},[el('span',{class:'n',text:c.label}),o,el('input',{type:'range',id,min:c.min,max:c.max,step:c.step,value:v,on:{input:x=>{o.textContent=fmt(c,x.target.value);changed(+x.target.value);}}})]);}
   if(c.type==='select'){const sel=el('select',{id,on:{change:x=>changed(x.target.value)}},c.options.map(o=>el('option',{value:o.value,text:o.label,selected:String(o.value)===String(v)})));
@@ -263,10 +265,10 @@ function panel(){const pn=$('#panel'),p=PIECES.find(x=>x.id===state.adjust);
   drag(pn,hd);
   const rows=el('div',{class:'rows'});
   if(!e.ta)rows.append(el('div',{class:'q',text:'This animation is still loading.'}));
-  else{const vals=e.ta.settings();e.ta.controls().forEach((g,gi)=>{const body=el('div',{class:'grp'});g.items.forEach(c=>body.append(control(p,e,c,vals[c.key])));
+  else{const vals=own(e);e.ta.controls().forEach((g,gi)=>{const body=el('div',{class:'grp'});g.items.forEach(c=>body.append(control(p,e,c,vals[c.key])));
     rows.append(el('details',{'data-g':g.group,open:same&&was.length?was.includes(g.group):gi===0},[el('summary',{text:g.group}),body]));});}
-  const two=[el('button',{text:'Copy settings',on:{click:()=>{if(e.ta)copy(JSON.stringify(e.ta.settings()),'Settings copied.');}}}),
-    el('button',{text:'Share link',on:{click:()=>{if(!e.ta)return;const b=btoa(unescape(encodeURIComponent(JSON.stringify(e.ta.settings()))));copy(location.origin+location.pathname+'#look='+p.id+'.'+b,'Link copied. It opens this page with these settings.');}}})];
+  const two=[el('button',{text:'Copy settings',on:{click:()=>{if(e.ta)copy(JSON.stringify(own(e)),'Settings copied.');}}}),
+    el('button',{text:'Share link',on:{click:()=>{if(!e.ta)return;const b=btoa(unescape(encodeURIComponent(JSON.stringify(own(e)))));copy(location.origin+location.pathname+'#look='+p.id+'.'+b,'Link copied. It opens this page with these settings.');}}})];
   pn.append(hd,el('button',{class:'primary',text:'Back to style '+cur.n,on:{click:()=>{delete state.custom[p.id];show(p);panel();note('Back to style '+cur.n+'.');}}}),rows,
     ...(e.ta&&e.ta.reshuffle?[el('button',{class:'primary',text:'Reshuffle layout',on:{click:()=>{e.ta.reshuffle();state.dirty[p.id]=true;mark(p);}}})]:[]),el('div',{class:'two'},two));}
 function drag(pn,h){let sx=0,sy=0,ox=0,oy=0,on=false;
@@ -284,10 +286,17 @@ function size(){const r=cv.getBoundingClientRect(),d=Math.min(1.5,devicePixelRat
 addEventListener('resize',size);
 const span=p=>{const ta=eng[p.id].ta;return Math.max(HS.melt*2.2,ta&&ta.card||3);};   // one arrangement of each piece
 function plan(){let t=0;const segs=REEL.map(p=>{const d=span(p),s={p,start:t,d};t+=d-HS.melt;return s;});return{segs,T:t};}
+// The reel's pace: 100% is 0.7x the pieces' own speed. Instead of slowing the clock (which just holds each frame longer and looks choppy),
+// the reel borrows each engine with its timings stretched, so it still redraws at full rate, and hands it back unchanged.
+const PACE=.7,TIMES={dopa:['loop','trans'],adhd:['loop','cut','exit'],smc:['loop','swarm','conv','flashLen']},RATES={dopa:['drift']};
+function stretched(kind,set){const k=1/(PACE*HS.speed),o=Object.assign({},set);(TIMES[kind]||[]).forEach(n=>{if(typeof o[n]==='number')o[n]*=k;});(RATES[kind]||[]).forEach(n=>{if(typeof o[n]==='number')o[n]/=k;});return o;}
+function heroTake(p){const e=eng[p.id];if(!e.ta||!REEL.includes(p)||state.adjust===p.id)return;if(!e.own)e.own=e.ta.settings();try{e.ta.apply(stretched(e.ta.kind,e.own));e.ta.play(false);}catch(_){}delete drawnAt[p.id];}
+function heroGive(p){const e=eng[p.id];if(!e.ta||!e.own)return;const own=e.own;e.own=null;try{e.ta.apply(own);e.ta.play(want(e));}catch(_){}}
+let paceT=0;function repace(){clearTimeout(paceT);paceT=setTimeout(()=>{if(heroOn)REEL.forEach(heroTake);fitScroll();},180);}
 // the hero owns the engines while it fills the screen; below it, each piece plays by itself
-function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;for(const k in drawnAt)delete drawnAt[k];Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
+function heroCheck(){const on=scrollY<$('#heroWrap').offsetHeight-innerHeight*.5;if(on===heroOn)return;heroOn=on;for(const k in drawnAt)delete drawnAt[k];REEL.forEach(on?heroTake:heroGive);Object.values(eng).forEach(e=>{if(e.ta)e.ta.play(want(e));});}
 addEventListener('scroll',heroCheck,{passive:true});addEventListener('resize',heroCheck);
-function fitScroll(){$('#heroWrap').style.height=state.mode==='scroll'?'calc(100vh + '+Math.round(plan().T/HS.speed*55*HS.scroll)+'vh)':'';}
+function fitScroll(){$('#heroWrap').style.height=state.mode==='scroll'?'calc(100vh + '+Math.round(plan().T*PACE*55*HS.scroll)+'vh)':'';}
 function setMode(m){state.mode=m;document.querySelectorAll('#modes button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
   // scroll mode: the reel stays pinned while the page scrolls through one full pass of it, then lets go
   fitScroll();touches=[];if(m==='scroll'){scrollTo(0,0);clock=target=0;}heroCheck();}
@@ -303,7 +312,7 @@ function put(g,p,t,o){o=o||{};const e=eng[p.id];let src=still[p.id],sw=src.natur
   if(o.clip)g.restore();}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)/1000||0);prev=now;if(!heroOn||document.hidden||busy)return;
   const {segs,T}=plan();
-  if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;target=Math.max(0,Math.min(.9995,scrollY/Math.max(1,max)))*T;clock+=(target-clock)*(1-Math.exp(-dt*HS.ease));}else clock=(clock+dt*HS.speed)%T;
+  if(state.mode==='scroll'){const max=$('#heroWrap').offsetHeight-innerHeight;target=Math.max(0,Math.min(.9995,scrollY/Math.max(1,max)))*T;clock+=(target-clock)*(1-Math.exp(-dt*HS.ease));}else clock=(clock+dt)%T;
   const W=buf.width,H=buf.height;bx.clearRect(0,0,W,H);
   // which piece is on, and are we inside the overlap with the one before it?
   let i=0;for(let k=0;k<segs.length;k++)if(clock>=segs[k].start)i=k;const a=segs[i],tl=clock-a.start,b=segs[(i+segs.length-1)%segs.length];
@@ -330,7 +339,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-prev)
     touches=touches.filter(t=>t.life>0);}}
 document.querySelectorAll('#modes button[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 // the reel's own Adjust panel
-const HERO_CTL=[['Reel',[['speed','Speed',.4,2.5,.05],['melt','Overlap between pieces (s)',.2,2,.05]]],
+const HERO_CTL=[['Reel',[['speed','Speed',.5,2,.05],['melt','Overlap between pieces (s)',.2,2,.05]]],
   ['Melt',[['step','Re-cuts per second',4,30,1],['strip','Strip height',.3,3,.05],['offset','Strips land off-place',0,3,.05],['slivers','Slivers showing through',0,1,.01],['slide','Slide up',0,3,.05]]],
   ['Cursor',[['radius','Reach',.3,3,.05],['push','Push strength',0,3,.05],['spring','Spring back speed',.3,4,.05]]],
   ['Scroll',[['scroll','Scroll distance',.4,3,.05],['ease','Smoothing (lower is smoother)',1.5,14,.5]]]];
@@ -339,9 +348,9 @@ function heroPanel(){const pn=$('#panel'),keep=pn.style.cssText,was=[...pn.query
   const rows=el('div',{class:'rows'});
   HERO_CTL.forEach(([g,items],gi)=>{const body=el('div',{class:'grp'});
     items.forEach(([key,label,min,max,step])=>{const id='ad-hero-'+key,c={step},o=el('output',{for:id,text:fmt(c,HS[key])});
-      body.append(el('label',{for:id},[el('span',{class:'n',text:label}),o,el('input',{type:'range',id,min,max,step,value:HS[key],on:{input:x=>{HS[key]=+x.target.value;o.textContent=fmt(c,HS[key]);if(key==='melt'||key==='scroll'||key==='speed')fitScroll();}}})]));});
+      body.append(el('label',{for:id},[el('span',{class:'n',text:label}),o,el('input',{type:'range',id,min,max,step,value:HS[key],on:{input:x=>{HS[key]=+x.target.value;o.textContent=fmt(c,HS[key]);if(key==='speed')repace();else if(key==='melt'||key==='scroll')fitScroll();}}})]));});
     rows.append(el('details',{'data-g':g,open:same&&was.length?was.includes(g):gi<2},[el('summary',{text:g}),body]));});
-  pn.append(hd,el('button',{class:'primary',text:'Back to how it was',on:{click:()=>{Object.assign(HS,HERO_DEF,window.TA_HERO||{});fitScroll();heroPanel();}}}),rows,
+  pn.append(hd,el('button',{class:'primary',text:'Back to how it was',on:{click:()=>{Object.assign(HS,HERO_DEF,window.TA_HERO||{});repace();heroPanel();}}}),rows,
     el('div',{class:'two'},[el('button',{text:'Copy settings',on:{click:()=>copy(JSON.stringify(HS),'Reel settings copied.')}}),el('button',{text:'Close',on:{click:()=>{state.adjust=null;panel();}}})]));}
 $('#heroAdjust').addEventListener('click',()=>{state.adjust=state.adjust==='hero'?null:'hero';panel();});
 size();setMode('auto');requestAnimationFrame(frame);
