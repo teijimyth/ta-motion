@@ -7,7 +7,6 @@ Client viewing site for the Travel Agency web animations (Newbody). Static site,
 - `looks.js` — every look on the site, one settings line each. **This is the file to edit when a look changes.**
 - `engines/` — the four animation engines. Each file is also the full Lab when opened on its own; the page loads it with `?embed` so only the animation shows.
 - `posters/` — one still per look (thumbnails, and shown while an engine loads). Made by `tools/posters.py`.
-- `img/` — Newbody logo and header lines, exported from Figma.
 - `*.webm` — pre-rendered clips, used only by the hero reel for now.
 
 ## Changing a look
